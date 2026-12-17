@@ -1,0 +1,182 @@
+import * as THREE from 'three';
+import * as A from './audio.js';
+
+export const $ = (s, r = document) => r.querySelector(s);
+/** maly pomocnik DOM: el('button.btn', {onclick}, 'tekst', dziecko) */
+export function el(sel, props, ...kids) {
+  const [tag, ...cls] = sel.split('.');
+  const n = document.createElement(tag || 'div');
+  if (cls.length) n.className = cls.join(' ');
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === 'html') n.innerHTML = v;
+    else if (k.startsWith('on')) n[k] = v;
+    else if (k === 'style') n.style.cssText = v;
+    else if (v !== undefined && v !== false) n.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c);
+  return n;
+}
+const svg = (d, vb = 32) => `<svg viewBox="0 0 ${vb} ${vb}" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+export const ICON = {
+  elf: svg('<path d="M5 23c1-9 5-16 13-18 4-1 8 2 8 6l-4-1c2 4 4 8 4 13z" fill="currentColor" stroke="none"/><circle cx="26.5" cy="12.500" r="2.800" fill="currentColor" stroke="none"/><path d="M4 26.500h24" stroke-width="4"/>'),
+  hand: svg('<path d="M9 17V9.500a2 2 0 0 1 4 0V15M13 14V6.500a2 2 0 0 1 4 0V14M17 14V7.500a2 2 0 0 1 4 0V16M21 15v-3.500a2 2 0 0 1 4 0V19c0 5-3 9-8 9-4 0-6-2-8-6l-3-5c-1-2 1.500-3.500 3-2z"/>'),
+  gift: svg('<path d="M4 12h24v5H4zM6 17h20v11H6zM16 12v16"/><path d="M16 12c-2-6-9-7-9-3 0 3 5 3 9 3zM16 12c2-6 9-7 9-3 0 3-5 3-9 3z"/>'),
+  warn: svg('<path d="M16 5v14" stroke-width="5"/><circle cx="16" cy="26.500" r="2.800" fill="currentColor" stroke="none"/>'),
+  up: svg('<path d="M16 28V6M7 14l9-9 9 9" stroke-width="4"/>'),
+  down: svg('<path d="M16 4v22M7 18l9 9 9-9" stroke-width="4"/>'),
+  paw: svg('<g fill="currentColor" stroke="none"><ellipse cx="9" cy="13" rx="3" ry="4"/><ellipse cx="23" cy="13" rx="3" ry="4"/><ellipse cx="13.500" cy="7.500" rx="2.800" ry="3.800"/><ellipse cx="19" cy="7.500" rx="2.800" ry="3.800"/><path d="M16 15c5 0 8 5 8 8 0 4-4 4-8 3-4 1-8 1-8-3 0-3 3-8 8-8z"/></g>'),
+  cookie: svg('<circle cx="16" cy="16" r="11"/><g fill="currentColor" stroke="none"><circle cx="12" cy="12" r="2"/><circle cx="20" cy="14" r="2"/><circle cx="14" cy="20" r="2"/><circle cx="21" cy="21" r="1.600"/></g>'),
+  ball: svg('<circle cx="19" cy="14" r="8" fill="currentColor" stroke="none"/><path d="M3 24l6-4M4 17l5-2M9 28l5-4"/>'),
+  drs: svg('<path d="M4 9h24M4 16h24" stroke-width="4"/><path d="M7 5v22M25 5v22"/>'),
+  seat: svg('<path d="M5 8c0 10 2 13 9 13h14M9 27h16M11 21v6M22 21v6"/>'),
+  snd: svg('<path d="M5 12v8h5l7 6V6l-7 6z" fill="currentColor"/><path d="M21 12c2 2 2 6 0 8M24.500 8.500c4 4 4 11 0 15"/>'),
+  mute: svg('<path d="M5 12v8h5l7 6V6l-7 6z" fill="currentColor"/><path d="M22 12l7 8M29 12l-7 8"/>'),
+  menu: svg('<path d="M6 9h20M6 16h20M6 23h20" stroke-width="3.600"/>'),
+  share: svg('<path d="M16 20V4M10 9l6-6 6 6M7 15H5v13h22V15h-2"/>'),
+  star: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.500l4.200 8.700 9.500 1.300-6.900 6.600 1.700 9.500L16 24l-8.500 4.600 1.700-9.500-6.900-6.600 9.500-1.300z" fill="#ffc94d"/></svg>',
+  star0: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.500l4.200 8.700 9.500 1.300-6.900 6.600 1.700 9.500L16 24l-8.500 4.600 1.700-9.500-6.900-6.600 9.500-1.300z" fill="#141a38"/></svg>',
+  hat: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 22C7 12 12 6 19 6c5 0 8 4 8 9l-4-3c1 4 2 7 2 10z" fill="#d5263a"/><rect x="4" y="20.500" width="23" height="6" rx="3" fill="#fff6ec"/><circle cx="27" cy="16" r="3" fill="#fff6ec"/></svg>',
+  seal: '<svg viewBox="0 0 80 80" aria-hidden="true"><path d="M40 3c7 0 9 6 15 8s12 3 14 9-1 11 1 17 6 10 3 16-10 6-14 11-5 11-12 12-11-4-17-4-12 3-17-1-3-11-6-16-8-9-7-16 8-9 10-15 2-13 9-16 14-5 21-5z" fill="#b51e33"/><circle cx="40" cy="41" r="25" fill="#d5263a"/><path d="M40 56C27 47 24 40 26.500 34.500c2.500-5 10-5 13.500 1 3.500-6 11-6 13.500-1C56 40 53 47 40 56z" fill="#ffd1df"/></svg>',
+  sleigh: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 12h5l2 5h12l4-6h3c-1 7-4 11-9 11H9c-3 0-5-4-5-10z" fill="#ff6fa8"/><path d="M3 27h22c3 0 4-2 4-4" stroke="#ffc94d" stroke-width="2.600" fill="none" stroke-linecap="round"/></svg>',
+};
+
+const root = () => document.getElementById('ui');
+export const clearUI = () => root().replaceChildren();
+export const add = (...n) => { root().append(...n); return n[0]; };
+export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export function button(cls, label, fn, icon) {
+  const b = el('button.' + cls, { type: 'button', onclick: () => { A.unlock(); A.play('tap'); fn(b); } }, icon ? el('span', { html: ICON[icon], style: 'width:26px' }) : null, label);
+  return b;
+}
+export function seg(opts, val, fn) {
+  const w = el('div.seg', { role: 'group' });
+  const set = (v) => [...w.children].forEach((b, i) => b.setAttribute('aria-pressed', String(opts[i][0] === v)));
+  opts.forEach(([v, t]) => w.append(el('button', { type: 'button', onclick: () => { A.unlock(); A.play('tap'); set(v); fn(v); } }, t)));
+  set(val);
+  w.set = set;
+  return w;
+}
+
+// ---------------------------------------------------------------- ekran ladowania
+const TIPS = ['Drążek wychylony do połowy to skradanie. Na maksa to bieg i hałas.', 'Kto stoi na czatach, ten widzi schody. Reszta musi mu zaufać.', 'Jak chrapanie ucichnie, robi się ciekawie.', 'Figurka elfa nie kicha. Teoretycznie.',
+  'Skrzypiące deski są ciemniejsze. Omijaj je szerokim łukiem.', 'Pogłaskany jamnik to cichy jamnik.', 'Pierścienie ładują DRS. Dwa wystarczą na jedno otwarcie skrzydła.', 'Rekord pit stopu w Scuderii to 1,8 sekundy.'];
+export class Loading {
+  constructor(title, sub) {
+    this.lamps = Array.from({ length: 5 }, () => el('div.lamp', null, el('i'), el('i')));
+    this.n = 0;
+    this.tip = el('p.tip', null, TIPS[(Math.random() * TIPS.length) | 0]);
+    this.node = el('div.load', null, el('div.gantry', null, ...this.lamps), el('div.stage', null, el('span', null, sub), el('h2', null, title)), this.tip);
+    add(this.node);
+  }
+  set(n) {
+    while (this.n < n && this.n < 5) { this.lamps[this.n++].classList.add('on'); A.play('light'); }
+  }
+  note(t) { this.tip.textContent = t; }
+  async go() {
+    for (let i = this.n; i < 5; i++) { this.set(i + 1); await wait(170); }
+    await wait(350 + Math.random() * 450);
+    this.lamps.forEach((l) => l.classList.remove('on'));
+    A.play('go');
+    this.node.classList.add('off');
+    setTimeout(() => this.node.remove(), 700);
+  }
+  kill() { this.node.remove(); }
+}
+
+// ---------------------------------------------------------------- radio zespolu
+let radioN, radioT;
+export function radio(who, text, { alarm = false, t = 3.2, quiet = false } = {}) {
+  if (!radioN || !radioN.isConnected) {
+    radioN = el('div.radio', { role: 'status' }, el('header', null, el('span'), el('div.wave', { html: '<i></i>'.repeat(9) })), el('p'));
+    add(radioN);
+    void radioN.offsetWidth;
+  }
+  radioN.classList.toggle('alarm', alarm);
+  $('header span', radioN).textContent = who;
+  $('p', radioN).textContent = text;
+  const h = $('#ui .hud');
+  radioN.style.top = h && !(innerWidth > innerHeight && innerHeight < 520) ? Math.max(h.getBoundingClientRect().bottom + 10, 70) + 'px' : '';
+  radioN.classList.add('on');
+  if (!quiet) A.play('radio');
+  clearTimeout(radioT);
+  const n = radioN;
+  radioT = setTimeout(() => n.classList.remove('on'), t * 1000);
+}
+export function big(text, small, t = 1.5, color) {
+  const n = el('div.big', { style: color ? `color:${color}` : '' }, text, small ? el('small', null, small) : null);
+  add(n);
+  setTimeout(() => { n.style.transition = 'opacity .25s'; n.style.opacity = 0; setTimeout(() => n.remove(), 280); }, t * 1000);
+  return n;
+}
+
+// ---------------------------------------------------------------- przyciski akcji
+export function actButton(cls, icon, label, { onDown, onUp } = {}) {
+  const t = el('span', null, label), ic = el('span', { html: ICON[icon] });
+  const b = el('button.act' + (cls ? '.' + cls : ''), { type: 'button' }, ic, t);
+  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  ring.setAttribute('class', 'pr');
+  ring.setAttribute('viewBox', '0 0 116 116');
+  ring.innerHTML = '<circle cx="58" cy="58" r="55" fill="none" stroke="#ffc94d" stroke-width="6" stroke-dasharray="345.600" stroke-dashoffset="345.600" stroke-linecap="round"/>';
+  b.append(ring);
+  const down = (e) => { e?.preventDefault(); A.unlock(); b.classList.add('press'); b.held = true; onDown?.(); };
+  const up = () => { if (!b.held) return; b.classList.remove('press'); b.held = false; onUp?.(); };
+  b.addEventListener('pointerdown', (e) => { try { b.setPointerCapture(e.pointerId); } catch { /* syntetyczny wskaznik */ } down(e); });
+  b.addEventListener('pointerup', up);
+  b.addEventListener('pointercancel', up);
+  b.down = down; b.up = up;
+  let cur = icon + label;
+  b.set = (i, l, c = '') => {
+    if (cur !== i + l) { cur = i + l; ic.innerHTML = ICON[i]; t.textContent = l; }
+    b.classList.toggle('hot', c === 'hot');
+    b.classList.toggle('on', c === 'on');
+  };
+  b.show = (v) => { b.classList.toggle('hide', !v); if (!v) up(); };
+  b.progress = (p) => ring.firstChild.setAttribute('stroke-dashoffset', 345.6 * (1 - p));
+  return b;
+}
+
+// ---------------------------------------------------------------- napisy w swiecie 3D
+const v = new THREE.Vector3();
+export class Labels {
+  constructor() { this.root = document.getElementById('labels'); this.items = new Set(); }
+  place(n, pos, cam) {
+    v.copy(pos).project(cam);
+    const vis = v.z < 1 && Math.abs(v.x) < 1.3;
+    n.style.display = vis ? '' : 'none';
+    if (!vis) return;
+    const hw = (n.hw ||= n.offsetWidth / 2 + 8), x = n.classList.contains('say') ? Math.min(innerWidth - hw, Math.max(hw, ((v.x + 1) / 2) * innerWidth)) : ((v.x + 1) / 2) * innerWidth;
+    n.style.transform = `translate(${x}px,${((1 - v.y) / 2) * innerHeight}px) translate(-50%,-100%)`;
+  }
+  tag(text, getPos, cls = '') {
+    const n = el('div.tag' + (cls ? '.' + cls : ''), null, text);
+    this.root.append(n);
+    const it = { n, getPos };
+    this.items.add(it);
+    it.remove = () => { n.remove(); this.items.delete(it); };
+    return it;
+  }
+  say(text, getPos, t = 1.8) { const it = this.tag(text, getPos, 'say'); setTimeout(it.remove, t * 1000); return it; }
+  float(text, pos, color = '#fff1e3') {
+    const n = el('div.float', { style: `color:${color}` }, text), p = pos.clone();
+    this.root.append(n);
+    const it = { n, t: 0, getPos: () => p, up: true, p };
+    this.items.add(it);
+  }
+  update(dt, cam) {
+    for (const it of this.items) {
+      if (it.up) {
+        it.t += dt; it.p.y += dt * 0.9;
+        it.n.style.opacity = Math.min(1, (1.3 - it.t) * 3);
+        if (it.t > 1.3) { it.n.remove(); this.items.delete(it); continue; }
+      }
+      const p = it.getPos();
+      if (p) this.place(it.n, p, cam); else it.n.style.display = 'none';
+    }
+  }
+  clear() { for (const it of this.items) it.n.remove(); this.items.clear(); }
+}
+
+export const cover = (on) => document.getElementById('cover').classList.toggle('on', on);
+export const fmt = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60); return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
+export const dec = (n, d = 1) => n.toFixed(d).replace('.', ',');

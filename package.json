@@ -1,0 +1,26 @@
+{
+  "name": "scuderia-mikolaj",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build && node server/pack.mjs",
+    "start": "node server/serve.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/caveat": "^5.3.1",
+    "three": "^0.187.0",
+    "ws": "^8.23.3"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "puppeteer-core": "^26.3.0",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.4"
+  }
+}

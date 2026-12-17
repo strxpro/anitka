@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.claude/
+# pliki robocze, serwer ich nie potrzebuje
+blender/
+tools/
+# prywatny list
+list.txt

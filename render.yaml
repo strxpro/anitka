@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: scuderia-mikolaj
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 26.15.0
+      - key: LIST
+        sync: false

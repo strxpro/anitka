@@ -1,0 +1,71 @@
+// Drazek pojawia sie tam, gdzie dotkniesz. Na komputerze: WASD/strzalki, E lub spacja = akcja, Q = elf.
+const joy = { x: 0, y: 0, on: false };
+const keys = new Set();
+let el, knob, pid = null, ox = 0, oy = 0;
+const R = 58;
+export const drag = { x: 0, y: 0, down: false };
+const taps = [];
+const keyFns = {};
+
+export function initInput() {
+  el = document.getElementById('joy');
+  knob = el.firstElementChild;
+  const zone = document.getElementById('touch');
+  zone.addEventListener('pointerdown', (e) => {
+    taps.push({ x: e.clientX / innerWidth, y: e.clientY / innerHeight });
+    if (pid !== null) return;
+    pid = e.pointerId;
+    try { zone.setPointerCapture(pid); } catch { /* syntetyczny wskaznik */ }
+    ox = e.clientX; oy = e.clientY;
+    drag.down = true;
+    joy.on = true;
+    el.style.transform = `translate(${ox}px,${oy}px)`;
+    el.classList.add('on');
+    move(e);
+  });
+  const move = (e) => {
+    if (e.pointerId !== pid) return;
+    let dx = e.clientX - ox, dy = e.clientY - oy;
+    const d = Math.hypot(dx, dy);
+    if (d > R) { // srodek podaza za palcem
+      ox += dx * (1 - R / d); oy += dy * (1 - R / d);
+      dx *= R / d; dy *= R / d;
+      el.style.transform = `translate(${ox}px,${oy}px)`;
+    }
+    joy.x = dx / R; joy.y = dy / R;
+    knob.style.transform = `translate(${dx}px,${dy}px)`;
+  };
+  const up = (e) => {
+    if (e.pointerId !== pid) return;
+    pid = null; joy.x = joy.y = 0; joy.on = false; drag.down = false;
+    el.classList.remove('on');
+    knob.style.transform = '';
+  };
+  zone.addEventListener('pointermove', move);
+  zone.addEventListener('pointerup', up);
+  zone.addEventListener('pointercancel', up);
+  addEventListener('keydown', (e) => {
+    if (e.target.matches?.('input')) return;
+    if (!e.repeat) keyFns[e.code]?.(true);
+    keys.add(e.code);
+    if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+  });
+  addEventListener('keyup', (e) => { keys.delete(e.code); keyFns[e.code]?.(false); });
+  addEventListener('blur', () => keys.clear());
+  for (const t of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(t, (e) => e.preventDefault());
+}
+export const onKey = (code, fn) => (keyFns[code] = fn);
+export function readStick() {
+  let x = joy.x, y = joy.y;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) y -= 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) y += 1;
+  if (keys.has('ShiftLeft')) { x *= 0.5; y *= 0.5; }
+  const d = Math.hypot(x, y);
+  if (d < 0.14) return { x: 0, y: 0, m: 0 };
+  const m = Math.min(1, d);
+  return { x: (x / d) * m, y: (y / d) * m, m };
+}
+export const takeTaps = () => taps.splice(0);
+export const releaseStick = () => { pid = null; joy.x = joy.y = 0; el?.classList.remove('on'); };
