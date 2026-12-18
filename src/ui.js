@@ -33,6 +33,25 @@ export const ICON = {
   mute: svg('<path d="M5 12v8h5l7 6V6l-7 6z" fill="currentColor"/><path d="M22 12l7 8M29 12l-7 8"/>'),
   menu: svg('<path d="M6 9h20M6 16h20M6 23h20" stroke-width="3.600"/>'),
   share: svg('<path d="M16 20V4M10 9l6-6 6 6M7 15H5v13h22V15h-2"/>'),
+  smile: svg('<circle cx="16" cy="16" r="12"/><path d="M10.500 18.500c1.500 3 3.500 4 5.500 4s4-1 5.500-4"/><g fill="currentColor" stroke="none"><circle cx="11.500" cy="13" r="2"/><circle cx="20.500" cy="13" r="2"/></g>'),
+  x: svg('<path d="M8 8l16 16M24 8L8 24" stroke-width="4"/>'),
+  back: svg('<path d="M20 6L9 16l11 10" stroke-width="4"/>'),
+  cane: svg('<path d="M11 28V11.500a6 6 0 0 1 12 0V14" stroke-width="6"/><path d="M11 22l-.1 0M11 16l-.1 0M14 7l-.1 0M21 8l-.1 0" stroke="#d5263a" stroke-width="5.500"/>'),
+  shop: svg('<path d="M5 12h22l-2 15H7zM11 12V10a5 5 0 0 1 10 0v2"/>'),
+  door: svg('<path d="M9 28V5h14v23M5 28h22"/><circle cx="19" cy="17" r="1.800" fill="currentColor" stroke="none"/>'),
+  talk: svg('<path d="M5 7h22v14H16l-6 6v-6H5z"/>'),
+  moto: svg('<circle cx="7.500" cy="22.500" r="4.500"/><circle cx="24.500" cy="22.500" r="4.500"/><path d="M7.500 22.500l5-9h7l5 9M17 8h5l1 4M10 13.500h5"/>'),
+  dig: svg('<path d="M21 4l7 7M24.500 7.500L12 20M5 27c0-5 3-9 6-9l3 3c0 3-4 6-9 6z"/>'),
+  cam: svg('<path d="M4 10h6l2-3h8l2 3h6v16H4z"/><circle cx="16" cy="18" r="5"/>'),
+  lever: svg('<path d="M16 26V9M9 27h14" stroke-width="4"/><circle cx="16" cy="7" r="4.500" fill="currentColor" stroke="none"/>'),
+  map: svg('<path d="M4 8l8-3 8 3 8-3v19l-8 3-8-3-8 3zM12 5v19M20 8v19"/>'),
+  heart: svg('<path d="M16 27C6 20 4 14 6 10c2-4 8-4 10 .500 2-4.500 8-4.500 10-.500 2 4 0 10-10 17z" fill="currentColor" stroke="none"/>'),
+  push: svg('<path d="M4 16h13M11 9l7 7-7 7" stroke-width="4"/><circle cx="25" cy="16" r="4.500"/>'),
+  lock: svg('<path d="M8 15h16v12H8zM12 15v-4a4 4 0 0 1 8 0v4"/>'),
+  swap: svg('<path d="M5 11h20l-5-5M27 21H7l5 5" stroke-width="3.400"/>'),
+  flag: svg('<path d="M7 28V5M7 6h17l-4 5 4 5H7"/>'),
+  jump: svg('<path d="M7 17l9-9 9 9M7 27l9-9 9 9" stroke-width="4.400"/>'),
+  coin: svg('<circle cx="16" cy="16" r="11.500"/><path d="M16 9.500v13M12.500 12.500h5.500a2 2 0 0 1 0 4h-4a2 2 0 0 0 0 4h6"/>'),
   star: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.500l4.200 8.700 9.500 1.300-6.900 6.600 1.700 9.500L16 24l-8.500 4.600 1.700-9.500-6.900-6.600 9.500-1.300z" fill="#ffc94d"/></svg>',
   star0: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.500l4.200 8.700 9.500 1.300-6.900 6.600 1.700 9.500L16 24l-8.500 4.600 1.700-9.500-6.900-6.600 9.500-1.300z" fill="#141a38"/></svg>',
   hat: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 22C7 12 12 6 19 6c5 0 8 4 8 9l-4-3c1 4 2 7 2 10z" fill="#d5263a"/><rect x="4" y="20.500" width="23" height="6" rx="3" fill="#fff6ec"/><circle cx="27" cy="16" r="3" fill="#fff6ec"/></svg>',
@@ -177,6 +196,40 @@ export class Labels {
   clear() { for (const it of this.items) it.n.remove(); this.items.clear(); }
 }
 
-export const cover = (on) => document.getElementById('cover').classList.toggle('on', on);
+/** okno z pytaniem: pierwszy przycisk zostawia wszystko po staremu */
+export function confirmBox(title, text, stay, leave, fn) {
+  const m = el('div.modal.ask', { onclick: (e) => { if (e.target === m) m.remove(); } });
+  m.append(el('div.card', null, el('h2', null, title), text ? el('p', null, text) : null, button('btn', stay, () => m.remove()), button('btn.alt', leave, () => { m.remove(); fn(); })));
+  add(m);
+  return m;
+}
+/** strzalka na brzegu ekranu, gdy cel jest poza kadrem */
+export class Way {
+  constructor(cls = '') {
+    this.lab = el('b');
+    this.n = el('div.way' + (cls ? '.' + cls : ''), null, this.ar = el('i', { html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4l18 8-18 8 5-8z" fill="currentColor"/></svg>' }), this.lab);
+    this.n.style.display = 'none';
+    document.getElementById('labels').append(this.n);
+  }
+  /** pos: Vector3 celu albo null; from: skad liczyc odleglosc */
+  set(pos, cam, from, text = '') {
+    if (!pos) { this.n.style.display = 'none'; return; }
+    v.copy(pos).project(cam);
+    let x = v.x, y = v.y;
+    if (v.z > 1) { x = -x; y = -y; }
+    const on = v.z < 1 && Math.abs(x) < 0.88 && y < 0.72 && y > -0.7;
+    this.n.style.display = on ? 'none' : '';
+    if (on) return;
+    const k = 1 / Math.max(Math.abs(x) / 0.84, y > 0 ? y / 0.66 : -y / 0.6, 1e-3);
+    x *= k; y *= k;
+    this.n.style.transform = `translate(${((x + 1) / 2) * innerWidth}px,${((1 - y) / 2) * innerHeight}px) translate(-50%,-50%)`;
+    this.ar.style.transform = `rotate(${Math.atan2(-y, x * (innerWidth / innerHeight))}rad)`;
+    const d = from ? Math.hypot(pos.x - from.x, pos.z - from.z) : 0, t = text + (d > 3 ? (text ? ' ' : '') + Math.round(d) + ' m' : '');
+    if (this.lab.textContent !== t) this.lab.textContent = t;
+  }
+  remove() { this.n.remove(); }
+}
+
+export const cover = (on, fast = false) => { const c = document.getElementById('cover'); c.classList.toggle('fast', fast); c.classList.toggle('on', on); };
 export const fmt = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60); return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
 export const dec = (n, d = 1) => n.toFixed(d).replace('.', ',');

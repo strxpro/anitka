@@ -1,34 +1,42 @@
 import * as THREE from 'three';
 import * as A from '../audio.js';
-import { V3, bp, prop, geo, stdLit, rng, clamp, damp, lerp, smooth, wrapPi } from '../assets.js';
+import { V3, bp, prop, geo, rng, clamp, damp, lerp, smooth, wrapPi, tinted } from '../assets.js';
 import { Hero, Beast } from '../character.js';
+import { biomeOf } from '../biomy.js';
+import { MODS } from '../poziomy.js';
+import { coinMat } from '../bum.js';
+import { earn } from '../profil.js';
 import { Snow, skyDome } from '../fx.js';
 import { readStick, takeTaps, onKey } from '../input.js';
 import { Base } from './base.js';
-import { makeSleigh } from './lobby.js';
+import { makeSleigh, paintOf, SEAT } from './lobby.js';
 import { add, el, actButton, radio, big, cover, ICON } from '../ui.js';
 
-const GAP = 66, SEATY = 0.6;
+const GAP = 66;
 const ballG = new THREE.IcosahedronGeometry(0.2, 1), ballM = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8890b8 });
 /** dom docelowy: model, kominy (Blender) i skala */
-const HOUSE = { dom1: ['houseA', [0.85, 0.45, 4.2]], dom2: ['houseB', [-0.75, 0.4, 5.05]], dom3: ['houseC', [0.8, 0.5, 4.75]] };
+const HOUSE = {
+  dom1: ['houseA', [0.85, 0.45, 4.2]], dom2: ['houseB', [-0.75, 0.4, 5.05]], dom3: ['houseC', [0.8, 0.5, 4.75]],
+  dom4: ['piernik', [0.9, 0.55, 4.2]], dom5: ['houseB', [-0.75, 0.4, 5.05], { wallB: 'D5263A', wallC: 'DC1B32', snow: 'F3F7FF', brick: '2A2733' }], dom6: ['houseC', [0.8, 0.5, 4.75], { wallA: 'FFC2D6', wallB: 'FFE9CF', wallC: 'FF8FB6', brick: '4FA35B' }],
+};
 const HS = 1.5;
-const TITLE = { dom1: 'Chata pod lasem', dom2: 'Villa Nonny', dom3: 'Dom Anitki' };
+const TITLE = { dom1: 'Chata pod lasem', dom2: 'Villa Nonny', dom3: 'Dom Anitki', dom4: 'Cukiernia Dolce', dom5: 'Garaż kolekcjonera', dom6: 'Oranżeria goździków' };
 
 export class Flight extends Base {
   static title(g, a) { return 'Lot: ' + TITLE[a.route[a.h]]; }
-  static sub(g, a) { return a.route.length > 1 ? `Etap ${a.h + 1} z ${a.route.length}` : 'W powietrzu'; }
+  static sub(g, a) { return (a.lvl ? `Noc ${a.lvl} · ` : '') + (a.route.length > 1 ? `etap ${a.h + 1} z ${a.route.length}` : 'w powietrzu'); }
   async load(onP) {
     const g = this.g, a = this.args, d = g.diff, R = rng(a.seed + a.h * 977), s = this.scene;
     this.drv = g.solo ? 0 : a.drv;
     this.iDrive = g.me === this.drv;
     this.iThrow = g.solo || !this.iDrive;
-    const gates = { easy: 10, mid: 12, hard: 13 }[g.cfg.diff];
+    const gates = { easy: 10, mid: 12, hard: 13 }[g.band], B = (this.B = biomeOf(d.biome));
+    this.dd = d;
     this.L = GAP * (gates + 1.6);
-    s.fog = new THREE.Fog(0x6b4d82, 45, 190);
-    this.sky = skyDome();
-    s.add(this.sky, new THREE.HemisphereLight(0xc3ccff, 0x7a5a94, 1.9));
-    const moon = new THREE.DirectionalLight(0xdfe6ff, 1.7), warm = new THREE.DirectionalLight(0xffb9a0, 0.9);
+    s.fog = new THREE.Fog(d.biome === 'zima' ? 0x6b4d82 : B.fog, 45 * d.fog, 190 * d.fog);
+    this.sky = skyDome(B.sky);
+    s.add(this.sky, new THREE.HemisphereLight(B.hemi[0], B.hemi[1], 1.9));
+    const moon = new THREE.DirectionalLight(d.biome === 'zima' ? 0xdfe6ff : B.sun[0], 1.7), warm = new THREE.DirectionalLight(0xffb9a0, 0.9);
     moon.position.set(5, 7, -6); warm.position.set(-4, 5, 8);
     s.add(moon, warm);
     onP(0.2);
@@ -39,10 +47,11 @@ export class Flight extends Base {
     this.gates = [];
     this.candy = [];
     this.obs = [];
+    this.gold = [];
     let px = 0, py = 7;
     for (let i = 0; i < gates; i++) {
       const x = clamp(px + (R() - 0.5) * 11, -6.5, 6.5), y = clamp(py + (R() - 0.5) * 7, 4, 11.5), z = GAP * (i + 1.4);
-      const m = prop('gate', stdLit);
+      const m = prop('gate');
       m.position.set(x, y, -z);
       s.add(m);
       this.gates.push({ m, x, y, z, st: 0 });
@@ -52,6 +61,14 @@ export class Flight extends Base {
         c.position.set(cx, cy, -cz); c.scale.setScalar(1.3);
         s.add(c);
         if (i > 0) this.candy.push({ m: c, x: cx, y: cy, z: cz, on: true }); else c.visible = false;
+      }
+      // monety lekko z boku trasy: kto chce zarobic, musi zboczyc
+      if (i > 0) for (let k = 0; k < 2; k++) {
+        const t = 0.3 + 0.4 * k + R() * 0.1, sd = R() < 0.5 ? -1 : 1, c = prop('moneta', coinMat);
+        const cx = clamp(lerp(px, x, t) + sd * (2.6 + R() * 2), -8.5, 8.5), cy = clamp(lerp(py, y, t) + (R() - 0.5) * 3, 3, 12.5), cz = z - GAP + GAP * t;
+        c.position.set(cx, cy, -cz); c.scale.setScalar(2.2);
+        s.add(c);
+        this.gold.push({ m: c, x: cx, y: cy, z: cz, on: true });
       }
       if (i > 0) {
         const n = Math.round((1 + i / gates * 2.4) * d.obst + R() * 0.8);
@@ -76,14 +93,14 @@ export class Flight extends Base {
     this.ship = new THREE.Group();
     this.body = new THREE.Group();
     this.body.rotation.y = Math.PI;
-    this.sl = makeSleigh();
+    this.sl = makeSleigh(paintOf(g));
     this.body.add(this.sl);
     this.ship.add(this.body);
     s.add(this.ship);
     this.heroes = g.players.slice(0, g.solo ? 1 : 2).map((p, i) => {
-      const h = new Hero(p.char, p.skin, p.hair);
+      const h = Hero.of(p);
       h.shadow.visible = false;
-      h.group.position.set(i === this.drv ? 0.34 : -0.34, SEATY, 0.2);
+      h.group.position.set(g.solo || i === this.drv ? 0.34 : -0.34, SEAT.y, SEAT.z);
       h.play('sit', { fade: 0 });
       this.body.add(h.group);
       return h;
@@ -104,8 +121,8 @@ export class Flight extends Base {
       this.body.add(m);
     }
     // dom z kominem
-    const [hm, ch] = HOUSE[a.route[a.h]];
-    this.home = prop(hm);
+    const [hm, ch, tint] = HOUSE[a.route[a.h]];
+    this.home = prop(hm, tint ? tinted(tint) : undefined);
     this.home.scale.setScalar(HS);
     this.hz = -(this.L + 46);
     this.home.position.set(0, 0, this.hz);
@@ -116,7 +133,7 @@ export class Flight extends Base {
     this.aim = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.3, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff6fa8, transparent: true, depthTest: false }));
     this.aim.userData.own = true; this.aim.visible = false; this.aim.renderOrder = 7;
     s.add(this.ret, this.aim);
-    this.snow = new Snow(800, [40, 26, 60], { size: 0.12, speed: 1.2 });
+    this.snow = new Snow(800, [40, 26, 60], { size: 0.12, speed: 1.2, color: B.snow.color });
     s.add(this.snow.points);
     Object.assign(this, { d: 0, x: 0, y: 1.2, vx: 0, vy: 0, v: 17, phase: 'fly', charge: [0, 0.5, 1][a.boost || 0], drsT: 0, bonus: a.bonus || 0, chain: 0, balls: [], reload: 0, sendT: 0, nG: 0, nH: 0, nS: 0, ships: 0 });
     this.cp = new V3(0, 4, 10);
@@ -129,8 +146,8 @@ export class Flight extends Base {
     const s = this.scene, len = this.L + 260, CH = 90;
     const river = (z) => Math.sin(z * 0.018) * 5 + Math.sin(z * 0.041) * 2;
     const H = (x, z) => { const r = Math.abs(x - river(z)), e = Math.max(0, Math.abs(x) - 17); return -0.35 * Math.max(0, 1 - r / 4) + Math.min(1, e / 22) * (7 + 5 * Math.sin(z * 0.03 + x * 0.02)) + Math.sin(x * 0.4 + z * 0.23) * 0.22; };
-    const gm = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    const c1 = new THREE.Color(0xeef1ff), c2 = new THREE.Color(0x8fb4e6), c = new THREE.Color();
+    const gm = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), B = this.B, T = B.trees;
+    const c1 = new THREE.Color(B.hill[0]), c2 = new THREE.Color(B.water[0]), c = new THREE.Color();
     this.chunks = [];
     for (let k = 0; k * CH < len; k++) {
       const z0 = k * CH - 50, grp = new THREE.Group();
@@ -147,16 +164,16 @@ export class Flight extends Base {
       ground.position.z = -(z0 + CH / 2);
       ground.userData.own = true;
       grp.add(ground);
-      const put = { pine1: [], pine2: [], houseA: [], houseB: [], houseC: [], lamp: [], church: [] };
-      const M = (n, x, z, sc, ry) => put[n].push(new THREE.Matrix4().compose(new V3(x, H(x, z) - 0.1, z), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), ry), new V3(sc, sc, sc)));
+      const put = {};
+      const M = (n, x, z, sc, ry) => (put[n] ||= []).push(new THREE.Matrix4().compose(new V3(x, H(x, z) - 0.1, z), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), ry), new V3(sc, sc, sc)));
       const farEnd = (z) => Math.abs(z + this.L + 46) > 17;
-      for (let i = 0; i < 34; i++) { const sd = R() < 0.5 ? -1 : 1, x = sd * (12 + R() * R() * 52), z = -(z0 + R() * CH); M(R() < 0.6 ? 'pine1' : 'pine2', x, z, 1.3 + R() * 1.4, R() * 6); }
+      for (let i = 0; i < 34; i++) { const sd = R() < 0.5 ? -1 : 1, x = sd * (12 + R() * R() * 52), z = -(z0 + R() * CH); M(T[(R() * T.length) | 0], x, z, 1.3 + R() * 1.4, R() * 6); }
       for (let i = 0; i < 5; i++) { const sd = i % 2 ? -1 : 1, x = sd * (8.5 + R() * 7), z = -(z0 + ((i + R() * 0.6) / 5) * CH); if (farEnd(z)) M(['houseA', 'houseB', 'houseC'][(R() * 3) | 0], x, z, 1.15 + R() * 0.25, (sd > 0 ? -1 : 1) * (0.7 + R() * 0.6)); }
       for (let i = 0; i < 5; i++) { const z = -(z0 + (i / 5) * CH); if (farEnd(z)) M('lamp', river(z) + (i % 2 ? 4.6 : -4.6), z, 1.25, i % 2 ? Math.PI : 0); }
       if (k % 4 === 2) M('church', 17, -(z0 + CH * 0.5), 1.5, -0.8);
       for (const [n, arr] of Object.entries(put)) {
         if (!arr.length) continue;
-        const im = new THREE.InstancedMesh(geo(n), stdLit, arr.length);
+        const im = new THREE.InstancedMesh(geo(n), B.mat, arr.length);
         arr.forEach((m, i) => im.setMatrixAt(i, m));
         im.computeBoundingSphere();
         grp.add(im);
@@ -189,6 +206,8 @@ export class Flight extends Base {
     onKey('Space', (d) => { if (d) (this.phase === 'fly' ? (this.iThrow ? this.shoot(null) : 0) : this.thr.down()); else if (this.phase !== 'fly') this.thr.up(); });
     onKey('KeyQ', (d) => d && this.drs());
     this.showBonus();
+    const mods = this.dd.mods.filter((m) => ['mgla', 'sowy', 'wiatr', 'zloto'].includes(m));
+    if (mods.length && !snap) this.after(6.8, () => radio('Prognoza', mods.map((m) => MODS[m].join(': ')).join(' '), { t: 4 }));
     A.playMusic('flight', 0.7);
     A.wind(0.22, 1);
     takeTaps();
@@ -222,14 +241,14 @@ export class Flight extends Base {
     const a = this.ship.position.clone().add(new V3(0.3, 1.4, 0));
     this.balls.push({ m, o, a, t: 0, b: new V3(this.x + tx * 30, this.y + 2, -(this.d + 60)) });
     const h = this.heroes[this.g.solo ? 0 : 1 - this.drv];
-    if (!this.g.solo) { h.play('sitThrow', { fade: 0.05, restart: true }); this.after(0.45, () => this.phase === 'fly' && h.play('sit')); }
+    h.play('sitThrow', { fade: 0.05, restart: true }); this.after(0.45, () => this.phase === 'fly' && h.play('sit'));
     A.play('zip');
   }
   drs() {
     if (!this.iThrow || this.phase !== 'fly' || this.charge < 1) return;
     this.cast('drs', {});
   }
-  on_drs() { this.charge = 0; this.drsT = 3.4; A.play('whoosh'); A.play('pit'); big('DRS otwarty', 'pierścienie liczą się podwójnie', 1.2, '#5fd08a'); A.buzz(40); }
+  on_drs() { this.charge = 0; this.drsT = 3.4 + 0.5 * this.team('drs'); A.play('whoosh'); A.play('pit'); big('DRS otwarty', 'pierścienie liczą się podwójnie', 1.2, '#5fd08a'); A.buzz(40); }
 
   // ------------------------------------------------------------ zdarzenia kierowcy
   on_gate({ i, ok }) {
@@ -240,7 +259,7 @@ export class Flight extends Base {
     const pts = this.drsT > 0 ? 2 : 1;
     this.chain++; this.nG++;
     this.bonus += pts; this.showBonus();
-    this.charge = Math.min(1, this.charge + 0.22);
+    this.charge = Math.min(1, this.charge + 0.22 * (1 + 0.2 * this.team('drs')));
     A.play('gate', this.chain);
     this.g.parts.burst(26, q.x, q.y, -q.z, (k, n) => { const t = (k / n) * 6.28; return { x: q.x + Math.cos(t) * 2.5, y: q.y + Math.sin(t) * 2.5, vx: Math.cos(t) * 3, vy: Math.sin(t) * 3, vz: -this.v * 0.9, color: k % 2 ? 0xffc94d : 0xff8fbd, size: 0.5, life: 0.8, kind: 1, drag: 0.4 }; });
     this.g.labels.float(`+${pts} s`, new V3(this.x, this.y + 2.4, -(this.d + 6)), '#5fd08a');
@@ -308,7 +327,7 @@ export class Flight extends Base {
       cover(true);
       if (!this.g.net.host) return;
       const s = this.args.stats;
-      s.gates += this.nG; s.gatesMax += this.gates.length; s.hits += this.nH; s.shots += this.nS; s.saved += this.bonus;
+      s.gates += this.nG; s.gatesMax += this.gates.length; s.hits += this.nH; s.shots += this.nS; s.saved += this.bonus; s.coins = (s.coins || 0) + (this.coinN || 0);
       this.after(0.35, () => this.g.goto('house', { ...this.args, stats: s, bonus: this.bonus, loud: this.ro.filter((r) => !r.soft).length }));
     });
   }
@@ -361,7 +380,7 @@ export class Flight extends Base {
     if (this.iDrive) {
       const s = this.d > end ? { x: clamp((0 - this.x) * 0.3, -1, 1), y: clamp((this.y - 9.5) * 0.3, -1, 1), m: 1 } : readStick();
       this.v = damp(this.v, want, this.v < want ? 1.5 : 2.5, dt);
-      this.vx = damp(this.vx, s.x * 12, 6, dt);
+      this.vx = damp(this.vx, s.x * 12 + (this.d > end ? 0 : Math.sin(this.d * 0.021) * 5.5 * this.dd.wind), 6, dt);
       this.vy = damp(this.vy, -s.y * 10, 6, dt);
       this.x = clamp(this.x + this.vx * dt, -9, 9);
       this.y = clamp(this.y + this.vy * dt, 2.2, 13.5);
@@ -379,6 +398,7 @@ export class Flight extends Base {
       if (r) { this.vx = damp(this.vx, r.vx, 8, dt); this.vy = damp(this.vy, r.vy, 8, dt); r.x += r.vx * dt; r.y += r.vy * dt; this.x = damp(this.x, r.x, 9, dt); this.y = damp(this.y, r.y, 9, dt); }
     }
     for (const c of this.candy) if (c.on && Math.abs(c.z - this.d) < 1.6 && Math.hypot(c.x - this.x, c.y - this.y - 0.6) < 1.7) { c.on = false; c.m.visible = false; this.charge = Math.min(1, this.charge + 0.035); A.play('pick'); this.g.parts.sparkle(c.x, c.y, -c.z - 2, 6, 0xff9dc4); }
+    for (const c of this.gold) if (c.on && Math.abs(c.z - this.d) < 1.8 && Math.hypot(c.x - this.x, c.y - this.y - 0.6) < 1.9) { c.on = false; c.m.visible = false; const n = Math.round(3 * this.dd.coin); earn(n); this.coinN = (this.coinN || 0) + n; A.play('coin', (this.coinC = (this.coinC || 0) + 1)); this.g.parts.sparkle(c.x, c.y, -c.z - 2, 8, 0xffe08a); this.g.labels.float('+' + n, new V3(c.x, c.y + 1, -c.z - 3), '#ffc94d'); }
     // sterowanie drugiej osoby
     this.reload -= dt;
     const taps = takeTaps();
@@ -404,6 +424,7 @@ export class Flight extends Base {
       q.m.rotation.z += dt * 0.4;
     }
     for (const k of this.candy) if (k.on) { const a = k.z - this.d; k.m.visible = a > -5 && a < 130; k.m.rotation.y += dt * 2.6; }
+    for (const k of this.gold) if (k.on) { const a = k.z - this.d; k.m.visible = a > -5 && a < 150; k.m.rotation.y += dt * 3.4; }
     for (const o of this.obs) {
       const a = o.z - this.d;
       o.g.visible = a > -8 && a < 170 && (o.on || o.fall < 1.4);
@@ -432,9 +453,9 @@ export class Flight extends Base {
     c.lookAt(this.cq);
   }
   hovering(dt) {
-    const h = this.hover, T = this.top, R = { easy: 0.85, mid: 0.68, hard: 0.54 }[this.g.cfg.diff];
+    const h = this.hover, T = this.top, R = { easy: 0.85, mid: 0.68, hard: 0.54 }[this.g.band];
     if (this.iDrive) {
-      const s = readStick(), t = this.t, w = { easy: 0.5, mid: 0.9, hard: 1.4 }[this.g.cfg.diff];
+      const s = readStick(), t = this.t, w = { easy: 0.5, mid: 0.9, hard: 1.4 }[this.g.band] * (1 + 0.6 * this.dd.wind);
       h.vx += (s.x * 7 + Math.sin(t * 1.3) * w + Math.sin(t * 2.7) * w * 0.5 - h.vx * 2.3) * dt;
       h.vz += (s.y * 7 + Math.cos(t * 1.1) * w - h.vz * 2.3) * dt;
       h.x = clamp(h.x + h.vx * dt, -4, 4); h.z = clamp(h.z + h.vz * dt, -4, 4);

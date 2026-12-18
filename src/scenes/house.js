@@ -3,6 +3,10 @@ import * as A from '../audio.js';
 import DOM1 from '../rooms/dom1.json';
 import DOM2 from '../rooms/dom2.json';
 import DOM3 from '../rooms/dom3.json';
+import DOM4 from '../rooms/dom4.json';
+import DOM5 from '../rooms/dom5.json';
+import DOM6 from '../rooms/dom6.json';
+import { earn } from '../profil.js';
 import { V3, prop, clamp, damp, wrapPi, rng, smooth, takeStar, glowPoints } from '../assets.js';
 import { Npc, Beast, RESIDENT } from '../character.js';
 import { marker } from '../fx.js';
@@ -11,7 +15,7 @@ import { RoomScene } from './base.js';
 import { add, el, actButton, button, radio, big, fmt, cover, ICON } from '../ui.js';
 import { hide } from '../listy.js';
 
-const META = { dom1: DOM1, dom2: DOM2, dom3: DOM3 };
+export const META = { dom1: DOM1, dom2: DOM2, dom3: DOM3, dom4: DOM4, dom5: DOM5, dom6: DOM6 };
 const VIEW = 5.6, HALF = 0.72; // zasieg i polowa kata latarki
 const SAY = {
   dad: { stir: 'Hm? Co to było?', look: ['Halo? Kto tu chodzi?', 'Pewnie znowu kaloryfer…', 'Czy ja zostawiłem włączone lampki?'], elf: 'Nowa figurka? Ładna.', back: 'Nikogo. Wracam do łóżka.', shock: 'Święty Mikołaj?!' },
@@ -22,7 +26,7 @@ const SPEED = { dad: 1.55, nonna: 1.2, kid: 1.85 };
 
 export class House extends RoomScene {
   static title(g, a) { return META[a.route[a.h]].title; }
-  static sub() { return 'Operacja: choinka'; }
+  static sub(g, a) { return a.lvl ? `Noc ${a.lvl} · operacja: choinka` : 'Operacja: choinka'; }
 
   async load(onP) {
     const g = this.g, a = this.args, d = (this.d = g.diff), key = a.route[a.h], M = META[key];
@@ -63,7 +67,11 @@ export class House extends RoomScene {
     this.star.visible = false;
     this.scene.add(this.star);
     this.mk = marker(0.55, 0xff6fa8);
-    this.scene.add(this.mk);
+    // gwiazda: duzy pierscien dokladnie wokol choinki, oboje stajecie w srodku
+    this.ring = marker(1.75, 0xffc94d);
+    this.ring.arrow.visible = false; this.ring.visible = false;
+    this.ring.position.set(this.tree.x, 0.05, this.tree.z);
+    this.scene.add(this.mk, this.ring);
     this.lk = marker(0.42, 0x6cb8ff);
     this.lk.position.set(this.lookAt.x, 0.06, this.lookAt.z);
     this.scene.add(this.lk);
@@ -89,14 +97,17 @@ export class House extends RoomScene {
     this.scene.add(this.dog.group);
     this.dg = { st: 'sleep', x: this.bed.x, z: this.bed.z, r: 0.6, t: 0, cool: 12, a: 'sleep' };
 
-    this.time = Math.max(30, d.time + (a.bonus || 0));
+    this.time = Math.max(30, d.time + (a.bonus || 0) + 10 * this.team('termos'));
     this.time0 = this.time;
-    this.noise = Math.min(70, (a.loud || 0) * 32 * d.noise);
-    this.lives = d.lives;
+    this.quiet = 1 - 0.12 * this.team('kapcie');
+    this.noise = Math.min(70, (a.loud || 0) * 32 * d.noise * this.quiet);
+    this.lives = this.lives0 = d.lives + this.team('zycie');
     this.sus = [0, 0];
     this.phase = 'play';
     this.stage = 'gifts';
     this.caughtN = 0; this.pets = 0; this.eaten = 0; this.starP = 0;
+    this.initSmash();
+    for (const [x, z] of this.floorSpots(6, { apart: 1.2, far: 1.4, R: rng(71 + (a.seed | 0) + (a.h | 0) * 13 + (a.try | 0)) })) this.coins.put(x, 0.32, z);
     hide(this, 2);
     onP(1);
   }
@@ -134,7 +145,7 @@ export class House extends RoomScene {
     this.elfB = actButton('', 'elf', 'Elf!', { onDown: () => this.toggleElf() });
     this.act.show(false);
     this.vig = el('div.vig');
-    add(this.vig, this.hud, g.menuButton(), el('div.acts', null, this.act, this.elfB));
+    add(this.vig, this.hud, g.menuButton(this), el('div.acts', null, this.act, this.elfB));
     onKey('KeyE', (d) => (d ? this.act.down() : this.act.up())); onKey('Space', (d) => { if (this.snz) { if (d) this.snzTap(); } else if (d) this.act.down(); else this.act.up(); }); onKey('KeyQ', (d) => d && this.toggleElf());
     this.refreshHud();
     A.playMusic('sneak', 0.6);
@@ -155,7 +166,7 @@ export class House extends RoomScene {
     this.refreshHud();
   }
   refreshHud() {
-    this.livesN.innerHTML = Array.from({ length: this.d.lives }, (_, i) => ICON.hat.replace('<svg', `<svg class="${i < this.lives ? '' : 'x'}"`)).join('');
+    this.livesN.innerHTML = Array.from({ length: this.lives0 }, (_, i) => ICON.hat.replace('<svg', `<svg class="${i < this.lives ? '' : 'x'}"`)).join('');
     this.giftN.textContent = this.stage === 'gifts' ? `${this.spots.filter((s) => s.full !== false).length} / ${this.N}` : this.stage === 'star' ? 'Gwiazda' : 'Do komina';
   }
   get watch() { return this.g.solo || this.dist(this.my, this.lookAt.x, this.lookAt.z) < 0.85; }
@@ -272,7 +283,7 @@ export class House extends RoomScene {
   // ------------------------------------------------------------ kichniecie
   on_sneeze({ p }) {
     if (p !== this.g.me || !this.my.e) return;
-    const R = Math.random, w = { easy: 0.34, mid: 0.26, hard: 0.2 }[this.g.cfg.diff], z = 0.25 + R() * 0.5;
+    const R = Math.random, w = { easy: 0.34, mid: 0.26, hard: 0.2 }[this.g.band], z = 0.25 + R() * 0.5;
     const pin = el('div.pin'), b = el('button.btn', { type: 'button' }, 'Wstrzymaj');
     const box = el('div.mini', null, el('h3', null, 'Aaa… aaa…'), el('div.trk', null, el('div.zone', { style: `left:${(z - w / 2) * 100}%;width:${w * 100}%` }), pin), b);
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.snzTap(); });
@@ -294,7 +305,7 @@ export class House extends RoomScene {
   on_achoo({ p }) { const q = this.pl[p]; A.play('sneeze'); this.g.labels.say('A psik!', () => new V3(q.x, 1.4, q.z), 1.3); this.g.parts.burst(12, q.x, 0.7, q.z, () => ({ vx: Math.sin(q.r) * 3 + Math.random() - 0.5, vz: Math.cos(q.r) * 3 + Math.random() - 0.5, vy: Math.random(), size: 0.14, life: 0.5, color: 0xd9f0ff })); }
 
   // ------------------------------------------------------------ host: halas, domownik, pies
-  addNoise(v) { this.noise = clamp(this.noise + v * this.d.noise, 0, 110); }
+  addNoise(v) { this.noise = clamp(this.noise + v * this.d.noise * this.quiet, 0, 110); }
   on_creak({ i }) { const c = this.creaks[i]; A.play('creak'); this.g.labels.float('skrzyp', new V3(c.x, 0.7, c.z), '#ffb27a'); }
   on_toy({ i }) { const c = this.toys[i]; c.q = 1; A.play('squeak'); this.g.labels.float('piii!', new V3(c.x, 0.8, c.z), '#ff8fbd'); }
   on_bark() { A.play('bark'); this.g.labels.say('Hau!', () => new V3(this.dg.x, 1.1, this.dg.z), 0.9); }
@@ -316,7 +327,8 @@ export class House extends RoomScene {
       this.starP = clamp(this.starP + (all ? dt / 1.3 : -dt), 0, 1);
       if (this.starP >= 1) { this.stage = 'wait'; this.cast('star', {}); }
     }
-    this.time -= dt;
+    // kto czyta list, tego czas nie goni
+    if (!this.reading) this.time -= dt;
     if (this.time <= 0) this.finish(false, 'time');
   }
   toRoute(r, pts) { r.route = pts; r.i = 0; }
@@ -331,7 +343,7 @@ export class House extends RoomScene {
   }
   hostRes(dt, r, d) {
     const sp = SPEED[this.kind];
-    r.t -= dt;
+    if (!(r.st === 'sleep' && this.reading)) r.t -= dt;
     if (r.st === 'sleep') {
       r.a = 'sleepy';
       if (this.noise >= 100 || r.t <= 0) { r.forced = this.noise >= 100; r.st = 'stir'; r.t = 1.9; this.noise = Math.min(this.noise, 55); this.cast('stir', {}); }
@@ -359,7 +371,7 @@ export class House extends RoomScene {
     const inside = r.x < 5.3 && r.y < 0.2 && (r.st === 'walk' || r.st === 'look' || r.st === 'back');
     this.pl.forEach((p, i) => {
       const dx = p.x - r.x, dz = p.z - r.z, l = Math.hypot(dx, dz), a = Math.abs(wrapPi(Math.atan2(dx, dz) - r.r));
-      const see = inside && !p.up && (l < 1.1 || (l < VIEW && a < HALF));
+      const see = inside && !p.up && !p.rd && (l < 1.1 || (l < VIEW && a < HALF));
       if (see && p.e && l < 1.9 && !r.saidElf) { r.saidElf = true; this.cast('resay', { k: 'elf', i: 0 }); this.after(9, () => (r.saidElf = false)); }
       this.sus[i] = clamp(this.sus[i] + (see && !p.e ? dt * (l < 2 ? 3.4 : 2) : -dt * 0.8), 0, 1);
       if (this.sus[i] >= 1 && this.phase === 'play') this.cast('caught', { p: i });
@@ -371,7 +383,7 @@ export class House extends RoomScene {
   }
   hostDog(dt, d) {
     d.cool -= dt; d.t -= dt;
-    const near = this.pl.filter((p) => !p.up).map((p) => [p, this.dist(p, d.x, d.z)]).sort((a, b) => a[1] - b[1])[0];
+    const near = this.pl.filter((p) => !p.up && !p.rd).map((p) => [p, this.dist(p, d.x, d.z)]).sort((a, b) => a[1] - b[1])[0];
     if (d.st === 'sleep') {
       d.a = 'sleep';
       if (this.d.dog && d.cool <= 0 && near && ((near[0].run && near[1] < 2.6) || this.noise > 58)) { d.st = 'chase'; d.t = 14; d.b = 0.9; }
@@ -425,7 +437,8 @@ export class House extends RoomScene {
     if (this.phase === 'over') return;
     const n = this.spots.filter((s) => s.full !== false).length, frac = this.time / this.time0;
     const stars = win ? 1 + (this.caughtN === 0 ? 1 : 0) + (frac > 0.25 ? 1 : 0) : 0;
-    this.cast('over', { win, why, n, stars, left: Math.max(0, this.time), caught: this.caughtN, pets: this.pets, eaten: this.eaten });
+    const coins = win ? Math.round((18 + 9 * stars + 3 * n + 2 * this.pets) * this.d.coin) : Math.round(2 * n * this.d.coin);
+    this.cast('over', { win, why, n, stars, coins, left: Math.max(0, this.time), caught: this.caughtN, pets: this.pets, eaten: this.eaten });
   }
   on_over(o) {
     this.phase = 'over';
@@ -434,12 +447,14 @@ export class House extends RoomScene {
     this.endSneeze();
     this.act.show(false); this.elfB.show(false);
     A.stopMusic(); A.play(o.win ? 'win' : 'lose');
+    this.emoB?.close();
     const a = this.args, last = a.h + 1 >= a.route.length;
+    if (o.coins) this.after(1.1, () => { earn(o.coins); this.coins.burst(this.my.x, 1.4, this.my.z, Math.min(14, o.coins), 0); });
     const why = { time: 'Świt was zaskoczył', lives: 'Za dużo świadków' }[o.why];
     this.after(o.win ? 0.9 : 0.5, () => add(el('div.modal', null, el('div.card', null,
       el('h2', { style: 'text-align:center' }, o.win ? 'Dom zaliczony' : why),
       o.win ? el('div.stars', { html: [0, 1, 2].map((i) => (i < o.stars ? ICON.star : ICON.star0)).join('') }) : null,
-      el('div.res', null, el('div', null, 'Prezenty', el('b', null, `${o.n} / ${this.N}`)), el('div', null, 'Zostało do świtu', el('b', null, fmt(o.left))), el('div', null, 'Wpadki', el('b', null, String(o.caught))), o.pets ? el('div', null, 'Pogłaskany jamnik', el('b', null, `${o.pets} ×`)) : null),
+      el('div.res', null, el('div', null, 'Prezenty', el('b', null, `${o.n} / ${this.N}`)), el('div', null, 'Zostało do świtu', el('b', null, fmt(o.left))), el('div', null, 'Wpadki', el('b', null, String(o.caught))), o.pets ? el('div', null, 'Pogłaskany jamnik', el('b', null, `${o.pets} ×`)) : null, o.coins ? el('div', null, 'Monety', el('b', null, `+${o.coins}`)) : null),
       button('btn', o.win ? (last ? 'Na podium' : 'Następny dom') : 'Jeszcze raz', (b) => { b.disabled = true; this.ask('next', { retry: !o.win }); }),
       o.win ? null : button('btn.alt', last ? 'Kończymy noc' : 'Lecimy dalej', (b) => { b.disabled = true; this.ask('next', {}); })))));
     if (o.win) for (let i = 0; i < 3; i++) this.after(0.9 + i * 0.25, () => i < o.stars && A.play('perfect'));
@@ -449,7 +464,7 @@ export class House extends RoomScene {
     this.nexted = true;
     const a = this.args, o = this.over, s = { ...a.stats };
     if (retry) { s.fails++; return this.g.goto('house', { ...a, stats: s, loud: 0, bonus: Math.max(0, a.bonus || 0), try: (a.try || 0) + 1 }); }
-    s.gifts += o.n; s.giftsMax += this.N; s.caught += o.caught; s.cookies += o.eaten; s.pets += o.pets;
+    s.gifts += o.n; s.giftsMax += this.N; s.caught += o.caught; s.cookies += o.eaten; s.pets += o.pets; s.coins = (s.coins || 0) + (o.coins || 0);
     s.stars = [...(s.stars || []), o.stars]; s.left = (s.left || 0) + o.left;
     if (a.h + 1 < a.route.length) this.g.goto('flight', { ...a, stats: s, h: a.h + 1, drv: this.g.solo ? 0 : 1 - a.drv, boost: 0, bonus: 0, loud: 0, try: 0 });
     else this.g.goto('finale', { ...a, stats: s });
@@ -490,6 +505,7 @@ export class House extends RoomScene {
     }
     for (const p of this.pl) if (p.up) { p.y = Math.max(0, (this.t - p.up - 0.25) * 2.6); p.x = this.hearth.x; p.z = this.hearth.z - 0.55; p.hero.group.visible = p.y < 1.5; p.a = 'rope'; }
     this.heroes(dt);
+    this.bum(dt);
     this.looks(dt);
     this.lookX = this.watch && !g.solo ? 2.6 : 0;
     this.camBox[2] = damp(this.camBox[2], this.watch ? 7.35 : 5.35, 5, dt);
@@ -539,7 +555,7 @@ export class House extends RoomScene {
     if (this.stat.textContent !== txt) this.stat.textContent = txt;
     const danger = r.st !== 'sleep' && r.st !== 'stir' && (this.watch || this.inRoom());
     this.stat.style.background = danger ? 'var(--red)' : '';
-    if (this.phase === 'play') A.playMusic(danger ? 'danger' : 'sneak', danger ? 0.8 : 0.6);
+    if (this.phase === 'play' && !p.rd) A.playMusic(danger ? 'danger' : 'sneak', danger ? 0.8 : 0.6);
     this.warnV = Math.max(0, (this.warnV || 0) - dt * 0.8);
     this.vig.style.opacity = Math.max(this.warnV * 0.8, this.sus[g.me] || 0, danger && !p.e && this.inRoom() ? 0.35 : 0);
     if (danger && this.inRoom()) { this.hbT = (this.hbT || 0) - dt; if (this.hbT <= 0) { this.hbT = 0.85; A.play('heart'); } }
@@ -547,6 +563,9 @@ export class House extends RoomScene {
     let c = null;
     this.spots.forEach((s) => (s.m.visible = false));
     this.mk.visible = this.lk.visible = false;
+    const starOn = this.stage === 'star' && this.phase === 'play', mateOn = !this.peer || (this.peer.hold && this.dist(this.peer, this.tree.x, this.tree.z) < 1.75);
+    this.ring.visible = starOn;
+    if (starOn) this.ring.tick(this.t * (this.starP > 0 ? 2.2 : 1));
     if (this.phase === 'play' && !p.up) {
       const n = (q, l) => this.dist(p, q.x, q.z) < l;
       if (!p.busy && !p.e) {
@@ -557,7 +576,7 @@ export class House extends RoomScene {
         } else {
           const dl = this.dist(p, this.dg.x, this.dg.z);
           if (this.stage === 'leave' && n(this.hearth, 1)) c = { icon: 'up', label: 'W górę', fn: () => this.ask('up', {}) };
-          else if (this.stage === 'star' && n(this.tree, 1.7)) c = { icon: 'up', label: 'Trzymaj', star: true };
+          else if (this.stage === 'star' && n(this.tree, 1.7)) c = { icon: 'up', label: !this.hold ? 'Trzymaj' : mateOn ? 'Razem!' : 'Czekamy', star: true, on: this.hold && mateOn };
           else if (dl < 1.15 && (this.dg.st !== 'sleep' || !this.petted)) c = { icon: 'paw', label: 'Pogłaszcz', fn: () => { if (this.dg.st === 'sleep') this.petted = true; this.ask('pet', {}); } };
           else if (this.stage === 'gifts' && this.left > 0 && n(this.sackP, 1.15)) c = { icon: 'gift', label: 'Weź', fn: () => this.ask('grab', {}) };
           else if (this.cookN > 0 && n(this.cook, 1.25)) c = { icon: 'cookie', label: 'Ciastko', fn: () => this.ask('cookie', {}) };
@@ -566,7 +585,7 @@ export class House extends RoomScene {
       if (!c && !g.solo && this.watch && this.awake) c = { icon: 'warn', label: 'Ostrzeż', hot: true, fn: () => { if ((this.wrn || 0) < this.t) { this.wrn = this.t + 1.5; this.ask('warn', {}); } } };
       if (!(p.gk >= 0)) {
         const tgt = this.stage === 'gifts' ? (this.left > 0 ? this.sackP : null) : this.stage === 'star' ? this.tree : this.stage === 'leave' ? this.hearth : null;
-        if (tgt && !c && !(this.watch && !g.solo)) { this.mk.visible = true; this.mk.position.set(tgt.x, 0.06, tgt.z + (tgt === this.tree ? 1.05 : tgt === this.sackP ? 0.55 : 0)); this.mk.tick(this.t); }
+        if (tgt && tgt !== this.tree && !c && !(this.watch && !g.solo)) { this.mk.visible = true; this.mk.position.set(tgt.x, 0.06, tgt.z + (tgt === this.sackP ? 0.55 : 0)); this.mk.tick(this.t); }
       }
       this.lk.visible = !g.solo && !this.watch && !guard;
       this.lk.tick(this.t);
@@ -574,7 +593,8 @@ export class House extends RoomScene {
     if (this.snz) c = null;
     this.ctx = c;
     this.act.show(!!c);
-    if (c) { this.act.set(c.icon, c.label, c.hot ? 'hot' : ''); this.act.progress(c.star ? this.starP : 0); }
+    if (c) { this.act.set(c.icon, c.label, c.hot ? 'hot' : c.on ? 'on' : ''); this.act.progress(c.star ? this.starP : 0); }
+    if (starOn && !g.solo && this.hold && c?.star && !mateOn && (this.waitT || 0) < this.t) { this.waitT = this.t + 2.4; g.labels.say(`${g.mate}, trzymaj ze mną!`, () => new V3(p.x, 2.3, p.z), 1.6); }
     if (this.snz) {
       const s = this.snz;
       s.t += dt;

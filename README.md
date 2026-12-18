@@ -28,7 +28,19 @@ Treść listu jest w pliku `list.txt` obok gry. Akapity dzieli pusta linia, pier
 Pod nim są krótkie listy, które Anitka znajduje w grze. Każdy zaczyna się linią `=== obrazek` (nazwa pliku z `public/icons`), potem jest tytuł, pusta linia i treść. Nowe dopisuj na końcu, bo kolekcja pamięta numery.
 
 Plik nie trafia do repozytorium. Na serwerze ta sama treść jest w zmiennej `LIST`.
-Po zmianie uruchom jeszcze raz `npm run build`.
+Po zmianie uruchom jeszcze raz `npm run build` (`npm run dev` sam wczyta plik od nowa).
+
+## Co można robić
+
+- **Wyścig** – nocna trasa saniami: pakowanie w magazynie, lot przez pierścienie, skradanie po domu, gwiazda na choinkę.
+- **Miasteczko** – otwarta mapa do biegania we dwoje. Lewy kciuk chodzi, drugi palec obraca kamerę, „Skok” skacze (drugi raz w powietrzu robi piruet), laska cukrowa rozbija skrzynki i wytrząsa monety.
+- **Mini gry** – osiem stanowisk ze snopem światła. Wygrane otwierają kolejne krainy: Toskanię (2), Cukrową (5) i Lodową (9). Mapkę krain pokazuje brama i przycisk menu.
+- **Sklep Mikołaja** – stroje, czapki, laski, ozdoby sań i ulepszenia. „Przymierz” jest za darmo, płaci się dopiero przyciskiem „Kup”. Monety są wspólne.
+- **Fabryka zabawek** – zlepianie zabawek z dwóch części. Dwie dźwignie i wskaźnik trzeba obsłużyć razem, zmiany na czas są coraz trudniejsze, a zlepki trafiają do albumu.
+- **Domy mieszkańców** – wejście przez drzwi, bez ekranu ładowania.
+- **Listy** – koperty widzi tylko Anitka. Kiedy czyta, druga osoba gra dalej, a zegar czeka.
+
+Szczegóły rozbudowy są w `ROZBUDOWA.md`.
 
 ## Poziomy
 
@@ -42,7 +54,8 @@ Po zmianie uruchom jeszcze raz `npm run build`.
 
 ## Gdzie co jest
 
-- `src/scenes` – kolejne etapy: lobby, magazyn, lot, dom, finał
+- `src/scenes` – kolejne etapy: lobby, magazyn, lot, dom, finał, miasteczko, sklep, fabryka, odwiedziny
+- `src/questy.js` – mini gry z miasteczka, `src/biomy.js` – krainy, `src/sklep.js` – towary i ulepszenia
 - `server` – serwer gry i przekaźnik łączący dwa telefony
 - `blender/anitka_modele.blend` – wszystkie modele i animacje do obejrzenia w Blenderze
 - `blender/*.py` – skrypty, z których te modele powstały

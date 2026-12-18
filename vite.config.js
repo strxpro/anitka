@@ -12,7 +12,8 @@ export default defineConfig({
   server: { port: 5180, strictPort: true },
   build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
   plugins: [
-    { name: 'pokoje', configureServer(s) { attachRelay(s.httpServer); } },
+    // zmiana w list.txt uruchamia serwer od nowa, zeby gra miala swieza tresc listow
+    { name: 'pokoje', configureServer(s) { attachRelay(s.httpServer); s.watcher.add('list.txt'); s.watcher.on('change', (f) => { if (f.replace(/\\/g, '/').endsWith('/list.txt')) s.restart(); }); } },
     // obrazek w podgladzie linku musi miec pelny adres
     { name: 'podglad', transformIndexHtml: (h) => h.replace('content="/icon-512.png"', `content="${process.env.RENDER_EXTERNAL_URL || ''}/icon-512.png"`) },
   ],

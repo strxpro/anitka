@@ -136,21 +136,22 @@ export function marker(r = 0.5, color = 0xff6fa8) {
 }
 
 /** niebo: gradient, gwiazdy, ksiezyc i zorza */
-export function skyDome() {
-  const u = { uT: { value: 0 } };
+export function skyDome({ low = [0.205, 0.235, 0.47], high = [0.055, 0.075, 0.205], hor = [0.5, 0.33, 0.52], aur = 0.55, stars = 1, aurA = [0.16, 0.62, 0.5], aurB = [0.85, 0.28, 0.58] } = {}) {
+  const v3 = (a) => ({ value: new THREE.Vector3(...a) });
+  const u = { uT: { value: 0 }, uLow: v3(low), uHigh: v3(high), uHor: v3(hor), uAur: { value: aur }, uStar: { value: stars }, uAurA: v3(aurA), uAurB: v3(aurB) };
   const m = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u,
     vertexShader: `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }`,
-    fragmentShader: `varying vec3 vD; uniform float uT;
+    fragmentShader: `varying vec3 vD; uniform float uT, uAur, uStar; uniform vec3 uLow, uHigh, uHor, uAurA, uAurB;
       float h(vec3 p){ return fract(sin(dot(p, vec3(12.98, 78.23, 37.71))) * 43758.5); }
       void main(){ vec3 d = normalize(vD); float y = d.y;
-        vec3 c = mix(vec3(.205, .235, .47), vec3(.055, .075, .205), smoothstep(-.02, .55, y));
-        c = mix(c, vec3(.50, .33, .52), smoothstep(.20, -.06, y) * .72);
+        vec3 c = mix(uLow, uHigh, smoothstep(-.02, .55, y));
+        c = mix(c, uHor, smoothstep(.20, -.06, y) * .72);
         vec3 g = floor(d * 130.); float s = h(g); float tw = .6 + .4 * sin(uT * 2. + s * 600.);
-        vec3 f = fract(d * 130.) - .5; c += step(.9972, s) * smoothstep(.45, .05, length(f)) * tw * smoothstep(.02, .3, y) * vec3(1., .95, .88);
+        vec3 f = fract(d * 130.) - .5; c += step(.9972, s) * smoothstep(.45, .05, length(f)) * tw * smoothstep(.02, .3, y) * vec3(1., .95, .88) * uStar;
         float a = atan(d.x, -d.z); float w = sin(a * 3. + uT * .12) * .07 + sin(a * 7. - uT * .2) * .03;
         float b = smoothstep(.0, .05, y - .24 - w) * smoothstep(.36, .0, y - .26 - w); float r = .55 + .45 * sin(a * 42. + sin(a * 9.) * 4. + uT * .5);
-        c += b * (.30 + .5 * r) * mix(vec3(.16, .62, .50), vec3(.85, .28, .58), smoothstep(.26, .5, y - w)) * .55 * smoothstep(1.9, .5, abs(a));
+        c += b * (.30 + .5 * r) * mix(uAurA, uAurB, smoothstep(.26, .5, y - w)) * uAur * smoothstep(1.9, .5, abs(a));
         vec3 md = normalize(vec3(.42, .36, -.83)); float k = dot(d, md);
         float disc = smoothstep(.9958, .9963, k); vec3 mp = (d - md * k) * 26.;
         float cr = smoothstep(.5, .42, length(mp.xy - vec2(.7, .5))) + smoothstep(.34, .28, length(mp.xy + vec2(.9, .2))) + smoothstep(.26, .2, length(mp.xy - vec2(-.2, 1.2)));

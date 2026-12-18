@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import * as A from '../audio.js';
 import META from '../rooms/magazyn.json';
 import { hide } from '../listy.js';
-import { V3, bp, prop, rng, clamp, damp, smooth, stdLit, blob } from '../assets.js';
+import { V3, bp, prop, rng, clamp, damp, lerp, smooth, stdLit, blob } from '../assets.js';
 import { Npc } from '../character.js';
 import { Snow, marker, skyDome } from '../fx.js';
 import { takeTaps, onKey } from '../input.js';
 import { RoomScene } from './base.js';
-import { makeSleigh } from './lobby.js';
+import { makeSleigh, paintOf, SEAT } from './lobby.js';
 import { add, el, actButton, radio, big, fmt, dec, cover } from '../ui.js';
 
 export const ITEMS = [['kask', 'Kask'], ['gozdziki', 'Goździki'], ['piesek', 'Piesek'], ['bolid', 'Bolid'], ['kawiarka', 'Kawiarka'], ['panettone', 'Panettone'], ['skuter', 'Skuter'], ['kula', 'Śnieżna kula'], ['pizza', 'Pizza']];
@@ -15,7 +15,7 @@ const BOSS = 'Szef elfów';
 
 export class Warehouse extends RoomScene {
   static title() { return 'Magazyn prezentów'; }
-  static sub() { return 'Baza Scuderii'; }
+  static sub(g, a) { return a.lvl ? 'Noc ' + a.lvl : 'Baza Scuderii'; }
   async load(onP) {
     const g = this.g, d = g.diff;
     await this.loadRoomAndHeroes('magazyn', META, onP);
@@ -58,7 +58,7 @@ export class Warehouse extends RoomScene {
     this.npcs = [...this.st.flatMap((s) => s.elves), ham, sig];
 
     // sanie, worek, brama i swiatla startowe
-    this.sl = makeSleigh();
+    this.sl = makeSleigh(paintOf(g));
     this.sl.position.set(META.sleigh[0], 0.02, -META.sleigh[1]);
     this.sl.rotation.y = Math.PI;
     const sh = blob(1); sh.scale.set(2.8, 1, 4.6); sh.position.set(META.sleigh[0], 0.03, -META.sleigh[1]);
@@ -97,6 +97,11 @@ export class Warehouse extends RoomScene {
     this.time = d.depot;
     this.pits = [];
     this.phase = 'pack';
+    // skrzynki do rozbicia laska i monety na podlodze
+    this.initSmash();
+    const S = this.floorSpots(3, { clear: 1.1, apart: 2.6, far: 1.8, R });
+    S.forEach(([x, z], i) => this.addBrk(i % 2 ? 'beczka' : 'skrzynia', x, z, { r: R() * 6, re: 1e9 }));
+    for (const [x, z] of this.floorSpots(8, { apart: 1.3, far: 1.5, skip: S, R })) this.coins.put(x, 0.32, z);
     hide(this, 1);
     onP(1);
   }
@@ -111,13 +116,17 @@ export class Warehouse extends RoomScene {
     this.buildList();
     this.act = actButton('', 'hand', 'Weź', { onDown: () => this.ctx?.fn() });
     this.act.show(false);
-    add(this.hud, g.menuButton(), el('div.acts', null, this.act));
+    this.caneB = actButton('sm', 'cane', 'Laska', { onDown: () => this.swing() });
+    this.jumpB = actButton('sm.jump', 'jump', 'Skok', { onDown: () => this.jump() });
+    add(this.hud, g.menuButton(this), el('div.acts', null, this.caneB, el('div.duo', null, this.act, this.jumpB)));
+    onKey('KeyF', (d) => d && this.swing()); onKey('KeyJ', (d) => d && this.jump());
     onKey('KeyE', (d) => d && this.ctx?.fn()); onKey('Space', (d) => { if (d) { if (this.arm) this.keyTap = true; else if (this.miniTap) this.miniTap(); else this.ctx?.fn(); } });
-    A.playMusic('depot', 0.75);
+    this.music();
     if (!snap) big('Do roboty!', 'spakujcie wszystko z listy', 1.5);
     if (!snap) this.after(1.6, () => radio(BOSS, this.split ? `Widzisz listę drugiej osoby. ${g.mate} widzi twoją. Dyktujcie sobie!` : g.solo ? 'Przeciągnij palcem, żeby iść. Weź prezenty z listy i zanieś elfom do pakowania.' : 'Lista jest wspólna. Bierzcie prezenty z półek i nieście elfom do pakowania.', { t: 5.2 }));
     if (snap) this.restore(snap);
   }
+  music() { if (this.phase === 'pack' || this.phase === 'board') A.playMusic('depot', 0.75); }
   snapshot() { return { st: this.list.map((l) => l.st), c: this.pl.map((p) => p.ci ?? -1), table: this.st.map((s) => [s.item, s.p]), time: this.time, phase: this.phase, pits: this.pits, pos: this.pl.map((p) => [p.x, p.z]), seats: this.pl.map((p) => p.seat ?? -1), hold: this.hold, lt: this.lt0 === undefined ? 0 : this.t - this.lt0 }; }
   restore(s) {
     this.time = s.time; this.pits = s.pits;
@@ -244,23 +253,46 @@ export class Warehouse extends RoomScene {
     pl.busy = true; pl.busyAnim = 'sit';
     pl.tag?.remove();
     this.g.parts.poof(pl.x, 0, pl.z);
-    A.play('land'); A.play('jingle');
-    pl.seatX = this.g.solo ? -0.34 : seat === 0 ? -0.34 : 0.34;
-    if (pl.me) { this.boarded = true; this.act.show(false); this.ctx = null; }
+    A.play('boing'); A.play('jingle');
+    pl.emo = null;
+    pl.hop = { t: 0, x: pl.x, z: pl.z };
+    pl.jy = 0; pl.vy = 0; pl.j2 = false;
+    pl.seatX = this.g.solo || seat === 0 ? 0.34 : -0.34; // w ukladzie san: kierowca po prawej
+    if (pl.me) { this.boarded = true; this.act.show(false); this.caneB.show(false); this.jumpB.show(false); this.emoB?.close(); this.ctx = null; this.lists?.remove(); }
+  }
+  /** wskok na lawke; potem postac jest przypieta do san i jedzie razem z nimi */
+  sit(p, dt) {
+    const h = p.hero.group, q = p.hop;
+    p.v = 0;
+    p.a = this.phase === 'go' && this.goT < 1.3 ? 'sitCheer' : this.t < (p.waveT || 0) ? 'sitWave' : 'sit';
+    if (p.fixed) return;
+    this.sl.updateMatrixWorld();
+    const w = this.sl.localToWorld(new V3(p.seatX, SEAT.y, SEAT.z));
+    q.t = Math.min(1, q.t + dt / 0.45);
+    const k = smooth(q.t);
+    p.x = lerp(q.x, w.x, k); p.z = lerp(q.z, w.z, k); p.y = w.y * k + Math.sin(k * Math.PI) * 0.8; p.r = Math.PI;
+    if (q.t < 1) return;
+    p.fixed = true; p.waveT = this.t + 1.6;
+    p.hero.shadow.visible = false;
+    this.sl.add(h);
+    h.position.set(p.seatX, SEAT.y, SEAT.z); h.rotation.y = 0;
+    A.play('land');
+    this.g.parts.sparkle(w.x, w.y + 1, w.z, 8, 0xff9dc4);
   }
   /** skip: ile sekund swiatel juz minelo, gdy ktos wraca po odswiezeniu strony */
   on_lights({ hold, skip = 0 }) {
     this.phase = 'lights';
     this.hold = hold; this.lt0 = this.t - skip;
-    const at = (s, fn) => this.after(Math.max(0, s - skip), fn), out = 2 + 4 * 0.85 + 0.9 + hold;
+    const at = (s, fn) => this.after(Math.max(0, s - skip), fn), out = 3 + 4 * 0.85 + 0.9 + hold;
     this.mark.visible = false;
     this.hud.remove();
     document.querySelector('.topr')?.remove();
+    this.emoB?.close();
     A.stopMusic(); A.wind(0.05, 0.2);
-    this.camT = 0;
+    for (const p of this.pl) p.waveT = this.t + 2.2 - skip;
     const tip = el('div.mini', { style: 'bottom:calc(60px + var(--sb))' }, el('h3', null, 'Dotknij, gdy światła zgasną'), el('div', { class: 'lbl' }, 'Za wcześnie to falstart.'));
-    if (skip < out) at(1.2, () => { add(tip); takeTaps(); this.arm = true; });
-    if (skip < out) for (let i = 0; i < 5; i++) at(2 + i * 0.85, () => { this.bulbs[i].forEach((b) => b.material.color.set(0xff2b3f)); A.play('light'); });
+    if (skip < out) at(2.3, () => { add(tip); takeTaps(); this.arm = true; });
+    if (skip < out) for (let i = 0; i < 5; i++) at(3 + i * 0.85, () => { this.bulbs[i].forEach((b) => b.material.color.set(0xff2b3f)); A.play('light'); });
     at(out, () => {
       this.bulbs.flat().forEach((b) => b.material.color.set(0x3a1820));
       this.outT = performance.now();
@@ -292,7 +324,8 @@ export class Warehouse extends RoomScene {
 
   // ------------------------------------------------------------ pit stop: trzy trafienia w zielone
   pitGame(s) {
-    const d = { easy: [0.34, 1.5], mid: [0.26, 1.25], hard: [0.2, 1.05] }[this.g.cfg.diff];
+    const d = { easy: [0.34, 1.5], mid: [0.26, 1.25], hard: [0.2, 1.05] }[this.g.band].slice();
+    d[0] += 0.035 * this.team('rekawice');
     const pin = el('div.pin'), zone = el('div.zone'), zp = el('div.zone.p'), dots = el('div.dots', { html: '<i></i><i></i><i></i>' });
     const box = el('div.mini', null, el('h3', null, 'Pit stop!'), el('div.trk', null, zone, zp, pin), dots);
     const btn = el('button.btn', { type: 'button' }, 'Teraz');
@@ -330,7 +363,7 @@ export class Warehouse extends RoomScene {
     if (!this.live) { this.follow(dt); this.heroes(dt); return; }
     if (this.phase === 'pack' || this.phase === 'board') {
       this.walk(dt);
-      this.time -= dt * (this.phase === 'pack' ? 1 : 0);
+      this.time -= dt * (this.phase === 'pack' && !this.reading ? 1 : 0);
       this.clock.textContent = fmt(this.time);
       this.clockBox.classList.toggle('low', this.time < 20);
       if (this.time <= 0 && !this.late) { this.late = true; radio(BOSS, 'Okno startowe minęło! Zabraknie wam 20 sekund w domu.', { alarm: true, t: 4 }); A.play('bad'); }
@@ -338,10 +371,9 @@ export class Warehouse extends RoomScene {
       this.follow(dt);
     } else this.cine(dt);
     this.lerpPeer(dt);
-    for (const p of this.pl) if (p.seat !== undefined) {
-      p.x = this.sl.position.x + p.seatX; p.z = this.sl.position.z - 0.2; p.y = 0.6; p.r = Math.PI; p.a = 'sit'; p.v = 0;
-    }
+    for (const p of this.pl) if (p.seat !== undefined) this.sit(p, dt);
     this.heroes(dt);
+    this.bum(dt);
     this.npcs.forEach((n) => n.update(dt));
     if (this.pg) { const G = this.pg; G.ph += (dt * 2) / G.per; const k = G.ph % 2; G.x = k < 1 ? k : 2 - k; G.pin.style.left = G.x * 100 + '%'; }
     for (const s of this.st) if (s.item >= 0 && s.m) { s.m.position.y = 0.86 + Math.abs(Math.sin(this.t * 9)) * 0.05; s.m.rotation.y += dt * 2.4; }
@@ -391,10 +423,11 @@ export class Warehouse extends RoomScene {
     if (this.mark.visible && this.phase === 'pack') this.mark.tick(this.t);
   }
   cine(dt) {
-    const c = this.g.cam, s = this.sl.position;
-    this.camT = Math.min(1, (this.camT || 0) + dt / 1.5);
-    const k = smooth(this.camT);
-    if (!this.c0) this.c0 = { p: c.position.clone(), q: new V3(this.cf.x, 0.4, this.cf.z - 0.5) };
+    const c = this.g.cam, s = this.sl.position, T = this.t - this.lt0;
+    if (!this.c0) this.c0 = { p: c.position.clone(), q: new V3(this.cf.x, 0.4, this.cf.z - 0.5), x: s.x, z: s.z };
+    // najpierw ujecie z przodu: oboje siedza w saniach, dopiero potem kamera staje za nimi
+    const k1 = smooth(clamp(T / 0.8, 0, 1)), k = smooth(clamp((T - 1.9) / 1.2, 0, 1)), z0 = this.c0;
+    const fp = new V3(z0.x + 1.75, 1.7, z0.z - 3.5), fq = new V3(z0.x, 1.0, z0.z);
     if (this.phase === 'go') {
       this.goT += dt;
       const v = Math.min(26, this.goT * 22);
@@ -406,9 +439,9 @@ export class Warehouse extends RoomScene {
     }
     const tz = this.phase === 'go' ? s.z * 0.55 + 4.4 : 4.4;
     const p = new V3(4.5 + Math.sin(this.t * 0.6) * 0.1, 2.75, tz), q = new V3(4.5, 1.95, -5 + Math.min(0, s.z + 2));
-    c.position.lerpVectors(this.c0.p, p, k);
-    c.lookAt(new V3().lerpVectors(this.c0.q, q, k));
+    c.position.lerpVectors(z0.p, fp, k1).lerp(p, k);
+    c.lookAt(new V3().lerpVectors(z0.q, fq, k1).lerp(q, k));
     if (this.arm && !this.reacted && (takeTaps().length || this.keyTap)) this.react(this.outT ? Math.max(60, Math.round(performance.now() - this.outT)) : -1);
   }
-  dispose() { onKey('KeyE', null); onKey('Space', null); this.snow.dispose(); super.dispose(); cover(false); }
+  dispose() { onKey('KeyE', null); onKey('Space', null); onKey('KeyF', null); onKey('KeyJ', null); this.snow.dispose(); super.dispose(); cover(false); }
 }

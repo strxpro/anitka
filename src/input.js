@@ -1,7 +1,8 @@
-// Drazek pojawia sie tam, gdzie dotkniesz. Na komputerze: WASD/strzalki, E lub spacja = akcja, Q = elf.
+// Drazek pojawia sie tam, gdzie dotkniesz. Drugi palec przeciagany w bok obraca kamere.
+// Na komputerze: WASD/strzalki, E lub spacja = akcja, Q = elf, F = laska, Z/X = kamera.
 const joy = { x: 0, y: 0, on: false };
 const keys = new Set();
-let el, knob, pid = null, ox = 0, oy = 0;
+let el, knob, pid = null, ox = 0, oy = 0, lid = null, lx = 0, ly = 0, look = 0, lookV = 0, zone = false;
 const R = 58;
 export const drag = { x: 0, y: 0, down: false };
 const taps = [];
@@ -10,12 +11,13 @@ const keyFns = {};
 export function initInput() {
   el = document.getElementById('joy');
   knob = el.firstElementChild;
-  const zone = document.getElementById('touch');
-  zone.addEventListener('pointerdown', (e) => {
+  const area = document.getElementById('touch');
+  area.addEventListener('pointerdown', (e) => {
     taps.push({ x: e.clientX / innerWidth, y: e.clientY / innerHeight });
-    if (pid !== null) return;
+    // w otwartym swiecie prawa polowa ekranu obraca kamere, lewa to drazek
+    if (pid !== null || (zone && e.clientX > innerWidth * 0.5)) { if (lid === null) { lid = e.pointerId; lx = e.clientX; ly = e.clientY; try { area.setPointerCapture(lid); } catch { /* syntetyczny wskaznik */ } } return; }
     pid = e.pointerId;
-    try { zone.setPointerCapture(pid); } catch { /* syntetyczny wskaznik */ }
+    try { area.setPointerCapture(pid); } catch { /* syntetyczny wskaznik */ }
     ox = e.clientX; oy = e.clientY;
     drag.down = true;
     joy.on = true;
@@ -24,6 +26,7 @@ export function initInput() {
     move(e);
   });
   const move = (e) => {
+    if (e.pointerId === lid) { look += (e.clientX - lx) / innerWidth; lookV += (e.clientY - ly) / innerHeight; lx = e.clientX; ly = e.clientY; return; }
     if (e.pointerId !== pid) return;
     let dx = e.clientX - ox, dy = e.clientY - oy;
     const d = Math.hypot(dx, dy);
@@ -36,14 +39,15 @@ export function initInput() {
     knob.style.transform = `translate(${dx}px,${dy}px)`;
   };
   const up = (e) => {
+    if (e.pointerId === lid) { lid = null; return; }
     if (e.pointerId !== pid) return;
     pid = null; joy.x = joy.y = 0; joy.on = false; drag.down = false;
     el.classList.remove('on');
     knob.style.transform = '';
   };
-  zone.addEventListener('pointermove', move);
-  zone.addEventListener('pointerup', up);
-  zone.addEventListener('pointercancel', up);
+  area.addEventListener('pointermove', move);
+  area.addEventListener('pointerup', up);
+  area.addEventListener('pointercancel', up);
   addEventListener('keydown', (e) => {
     if (e.target.matches?.('input')) return;
     if (!e.repeat) keyFns[e.code]?.(true);
@@ -67,5 +71,19 @@ export function readStick() {
   const m = Math.min(1, d);
   return { x: (x / d) * m, y: (y / d) * m, m };
 }
+/** o ile ekranow przesunal sie palec obracajacy kamere od ostatniego odczytu */
+export function readLook(dt = 0) {
+  const v = look + ((keys.has('KeyX') ? 1 : 0) - (keys.has('KeyZ') ? 1 : 0)) * dt * 0.5;
+  look = 0;
+  return v;
+}
+/** to samo w pionie: palec w gore albo w dol */
+export function readLookV(dt = 0) {
+  const v = lookV + ((keys.has('KeyC') ? 1 : 0) - (keys.has('KeyV') ? 1 : 0)) * dt * 0.5;
+  lookV = 0;
+  return v;
+}
+/** otwarty swiat: prawa polowa ekranu to kamera */
+export const lookZone = (on) => { zone = !!on; };
 export const takeTaps = () => taps.splice(0);
-export const releaseStick = () => { pid = null; joy.x = joy.y = 0; el?.classList.remove('on'); };
+export const releaseStick = () => { pid = null; lid = null; look = lookV = 0; joy.x = joy.y = 0; el?.classList.remove('on'); };

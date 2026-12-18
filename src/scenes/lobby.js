@@ -1,25 +1,38 @@
 import * as THREE from 'three';
 import * as A from '../audio.js';
 import { V3, prop, rng, damp, litMaterial, paletteTexture, blob } from '../assets.js';
-import { Hero, SKINS, HAIR } from '../character.js';
+import { Hero, SKINS, HAIR, wearKey } from '../character.js';
 import { Snow, skyDome, marker } from '../fx.js';
 import { newCode } from '../net.js';
 import { DIFF } from '../main.js';
 import { Base } from './base.js';
-import { add, clearUI, el, button, seg, ICON } from '../ui.js';
+import { add, clearUI, el, button, seg, ICON, confirmBox } from '../ui.js';
 import { hers, mailButton } from '../listy.js';
+import { owns, bag } from '../profil.js';
+import { openShop, purse, PAINT, kit } from '../sklep.js';
 
-const SAVE = 'sm_profile';
+const SAVE = 'sm_profile', LAST = 'sm_last';
 const DEF = { Claudio: { name: 'Claudio', char: 'santa', skin: 0, hair: 0 }, Anitka: { name: 'Anitka', char: 'mrs', skin: 0, hair: 0 } };
-export const sleighMat = litMaterial(paletteTexture({ primary: 'FF6FA8', secondary: 'E0417F', accent: 'D5263A', extra: 'FFE9CF' }), { rim: 0.8 });
-
-export function makeSleigh() {
-  const g = new THREE.Group(), b = prop('sleigh', sleighMat), f = prop('flap', sleighMat);
+/** miejsce na lawce w ukladzie san (postac w pozie siedzacej) */
+export const SEAT = { y: 0.27, z: -0.2 };
+const paints = new Map();
+/** lakier san: kazdy kolor to osobny material */
+export function sleighMatOf(k = 'roz') {
+  const [, , a, b, c, d] = PAINT[k] || PAINT.roz;
+  if (!paints.has(k)) paints.set(k, litMaterial(paletteTexture({ primary: a, secondary: b, accent: c, extra: d }), { rim: 0.8 }));
+  return paints.get(k);
+}
+/** sanie w kolorze, ktory ktores z was kupilo (pierwszenstwo ma inny niz fabryczny roz) */
+export const paintOf = (g) => [g.players[1], g.players[0]].map((p) => p?.sl).find((k) => k && k !== 'roz') || 'roz';
+export function makeSleigh(k) {
+  const mat = sleighMatOf(k), g = new THREE.Group(), b = prop('sleigh', mat), f = prop('flap', mat);
   f.position.set(0, 1.46, -1.47);
   g.add(b, f);
-  g.flap = f;
+  g.flap = f; g.body = b;
+  g.paint = (q) => { b.material = f.material = sleighMatOf(q); };
   return g;
 }
+kit.sleigh = makeSleigh;
 /** zimowa polana: wspolna dla lobby i finalu */
 export function glade(scene, seed = 4) {
   const R = rng(seed);
@@ -61,7 +74,7 @@ export class Lobby extends Base {
     set('houseC', 7.8, -13, 1.15, -0.5);
     set('lamp', 3.1, -1.6, 1);
     set('snowman', -3.4, -0.9, 1, 0.5);
-    this.sl = makeSleigh();
+    this.sl = makeSleigh(bag.eq.s);
     this.sl.position.set(0.2, 0, -2.6);
     this.sl.rotation.y = 0.62;
     s.add(this.sl);
@@ -83,7 +96,9 @@ export class Lobby extends Base {
     let pr = null;
     try { pr = JSON.parse(localStorage.getItem(SAVE)); } catch { /* pierwszy raz */ }
     if (pr?.name && DEF[pr.name]) g.players[g.me] = { ...DEF[pr.name], ...pr, ready: false };
+    this.fix();
     if (g.net.room) { if (g.players[g.me]) g.players[g.me].ready = false; g.sendWho(); return this.room(); }
+    g.sendWho();
     if (saved && g.players[g.me] && this.args.boot) {
       const r = JSON.parse(saved);
       return this.enter(r.code, r.host);
@@ -91,12 +106,20 @@ export class Lobby extends Base {
     this.invite = /^[A-Za-z0-9]{4}$/.test(q || '') ? q.toUpperCase() : null;
     this.home();
   }
+  /** zapisany stroj musi byc kupiony (np. po wyczyszczeniu danych) */
+  fix() { const p = this.g.players[this.g.me]; if (p && !this.has(p.char, p.skin)) p.skin = 0; }
+  has(char, i) { const k = SKINS[char][i]; return !!k && (!k.price || owns(`s:${char}:${i}`)); }
   save() { const p = this.g.players[this.g.me]; localStorage.setItem(SAVE, JSON.stringify({ name: p.name, char: p.char, skin: p.skin, hair: p.hair })); }
+  /** po zakupie albo zmianie w sklepie */
+  restyle() { this.save(); this.g.sendWho(); this.sl.paint(bag.eq.s); this.refresh(); if (this.view === 'room') this.refreshRoom(); }
 
   // ------------------------------------------------------------ ekran startowy
   topBar() {
+    const g = this.g, me = g.players[g.me];
+    this.pu?.off();
     const b = el('button.ico', { type: 'button', 'aria-label': 'Dźwięk', html: ICON[A.isMuted() ? 'mute' : 'snd'], onclick: () => { A.unlock(); A.setMuted(!A.isMuted()); b.innerHTML = ICON[A.isMuted() ? 'mute' : 'snd']; } });
-    return el('div.topr', null, hers(this.g) ? mailButton() : null, b);
+    const shop = me ? el('button.ico.shopb', { type: 'button', 'aria-label': 'Sklep', onclick: () => { A.unlock(); A.play('tap'); openShop(g, { onChange: () => this.restyle() }); } }, el('i', { html: ICON.shop }), (this.pu = purse())) : null;
+    return el('div.topr', null, shop, hers(g) ? mailButton() : null, b);
   }
   home(msg) {
     const g = this.g, me = g.players[g.me];
@@ -107,16 +130,20 @@ export class Lobby extends Base {
       let old = null;
       try { old = JSON.parse(localStorage.getItem(SAVE)); } catch { /* brak */ }
       g.players[g.me] = old?.name === v ? { ...DEF[v], ...old } : { ...DEF[v] };
-      this.save(); this.home();
+      this.fix(); this.save(); g.sendWho(); this.home();
       this.heroes[g.me]?.play('wave');
     });
     const sheet = el('div.sheet', null, el('div', null, el('div.lbl', { style: 'margin-bottom:6px' }, 'Kto gra na tym telefonie?'), pick));
     if (me) {
+      let last = null;
+      try { last = JSON.parse(localStorage.getItem(LAST)); } catch { /* brak */ }
       if (this.invite) sheet.append(button('btn', `Wsiadam: pokój ${this.invite}`, () => this.enter(this.invite, false)), button('btn.alt', 'Załóż własny pokój', () => this.enter(newCode(), true)));
       else {
         const inp = el('input.codein', { maxlength: 4, placeholder: 'KOD', 'aria-label': 'Kod pokoju', autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go',
           oninput: () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (inp.value.length === 4) { inp.blur(); this.enter(inp.value, false); } } });
-        sheet.append(button('btn', 'Załóż pokój', () => this.enter(newCode(), true)), el('div.row', null, inp, button('btn.alt', 'Trening solo', () => this.solo())));
+        if (last?.code && Date.now() - last.t < 3 * 3600e3) sheet.append(button('btn', `Wróć do pokoju ${last.code}`, () => this.enter(last.code, last.host)), button('btn.alt', 'Załóż nowy pokój', () => this.enter(newCode(), true)));
+        else sheet.append(button('btn', 'Załóż pokój', () => this.enter(newCode(), true)));
+        sheet.append(el('div.row', null, inp, button('btn.alt', 'Pogram solo', () => this.solo())));
       }
     }
     sheet.append(el('div.hint' + (msg ? '.err' : ''), null, msg || (me ? 'Kod wpisz, jeśli druga osoba już założyła pokój.' : 'Gra dla dwojga, na dwóch telefonach.')));
@@ -131,7 +158,7 @@ export class Lobby extends Base {
       button('btn', 'Jasne', () => m.remove())));
     add(m);
   }
-  solo() { this.g.net.leave(); this.g.players[0] = { ...(this.g.players[this.g.me] || DEF.Claudio) }; this.g.players[1] = null; this.training = true; this.room(); }
+  solo() { this.g.net.leave(); this.g.players[0] = { ...(this.g.players[this.g.me] || DEF.Claudio) }; this.g.players[1] = null; this.training = true; this.g.sendWho(); this.room(); }
 
   enter(code, host) {
     const g = this.g, p = g.players[g.me];
@@ -139,6 +166,7 @@ export class Lobby extends Base {
     p.ready = false;
     this.training = false;
     sessionStorage.setItem('sm_room', JSON.stringify({ code, host }));
+    localStorage.setItem(LAST, JSON.stringify({ code, host, t: Date.now() }));
     g.net.join(code, host);
     g.awake();
     this.room();
@@ -146,10 +174,17 @@ export class Lobby extends Base {
   exit(msg) {
     const g = this.g, p = g.players[g.me];
     sessionStorage.removeItem('sm_room');
+    if (msg) localStorage.removeItem(LAST);
     g.net.leave();
     g.players = [p, null];
     this.training = false;
     this.home(msg);
+  }
+  /** strzalka w rogu i gest "wstecz": najpierw pytanie, zeby nie wyrzucalo z pokoju przez przypadek */
+  onBack() {
+    if (this.view !== 'room' || document.querySelector('.modal.ask')) return;
+    if (this.training || !this.here) return this.exit();
+    confirmBox('Wyjść z pokoju?', `${this.g.mate} zostanie w pokoju ${this.g.net.room}. Możesz potem wrócić tym samym kodem.`, 'Zostaję', 'Wychodzę', () => this.exit());
   }
   onStatus(s) {
     if (s === 'full') this.exit('W tym pokoju są już dwie osoby. Sprawdź kod.');
@@ -179,7 +214,7 @@ export class Lobby extends Base {
     this.tab = 'look';
     this.sheet = el('div.sheet');
     this.hairs = el('div.hair', { style: 'position:absolute;right:14px;flex-direction:column;z-index:3' });
-    add(this.sheet, this.hairs, el('div.topr', { style: 'right:auto;left:calc(12px + var(--sl))' }, el('button.ico', { type: 'button', 'aria-label': 'Wyjdź z pokoju', html: ICON.menu.replace(/<path.*\/>/, '<path d="M20 6L9 16l11 10" stroke-width="4"/>'), onclick: () => { A.play('back'); this.exit(); } })), this.topBar());
+    add(this.sheet, this.hairs, el('div.topr', { style: 'right:auto;left:calc(12px + var(--sl))' }, el('button.ico', { type: 'button', 'aria-label': 'Wyjdź z pokoju', html: ICON.back, onclick: () => { A.play('back'); this.onBack(); } })), this.topBar());
     this.refreshRoom();
     this.refresh();
   }
@@ -206,19 +241,20 @@ export class Lobby extends Base {
         seg([['short', 'Krótka noc'], ['long', 'Cała noc']], g.cfg.mode, (v) => this.setCfg({ mode: v })),
         el('div.hint', { style: 'text-align:left;min-height:63px' }, this.cfgText()));
     } else {
+      const mine = SKINS[me.char].map((k, i) => [k, i]).filter(([, i]) => this.has(me.char, i));
       s.append(seg([['santa', 'Mikołaj'], ['mrs', 'Mikołajowa']], me.char, (v) => this.change({ char: v, skin: 0 })),
-        el('div.skins', null, SKINS[me.char].map((k, i) => {
+        el('div.skins', null, mine.map(([k, i]) => {
           const a = '#' + (k.pal.primary || 'C9283C'), b = '#' + (k.pal.trim || 'FFF6EC'), c = '#' + (k.pal.secondary || '8E1B30');
           return el('button.skin', { type: 'button', 'aria-pressed': String(me.skin === i), onclick: () => { A.play('tap'); this.change({ skin: i }); } }, el('i', { style: `background:linear-gradient(100deg,${a} 0 58%,${b} 58% 72%,${c} 72%)` }), k.name);
-        })));
-      if (!host) s.append(el('div.hint', null, `${DIFF[g.cfg.diff].name} poziom, ${g.cfg.mode === 'short' ? 'krótka noc' : 'cała noc'}`));
+        }), el('button.skin.more', { type: 'button', onclick: () => { A.play('tap'); openShop(g, { onChange: () => this.restyle() }); } }, el('i', { html: ICON.shop }), 'Więcej w sklepie')));
     }
     const fem = me.name === 'Anitka';
     if (host) {
-      const ok = solo || (here && o?.ready);
-      const b = button('btn', solo ? 'Zaczynamy' : !here ? 'Czekamy na drugą osobę' : ok ? 'Zaczynamy' : `${o.name} jeszcze się szykuje`, () => this.go());
+      const ok = solo || (here && o?.ready), race = this.tab === 'night';
+      const b = button('btn', solo || ok ? (race ? 'Zaczynamy' : 'Do miasteczka') : !here ? 'Czekamy na drugą osobę' : `${o.name} jeszcze się szykuje`, () => (race ? this.go() : this.town()));
       b.disabled = !ok;
       s.append(b);
+      if (!race) s.append(el('div.hint', null, 'Miasteczko: questy, sklep, fabryka zabawek i nocne misje.'));
     } else {
       const b = button('btn' + (me.ready ? '.alt' : ''), me.ready ? `Gotow${fem ? 'a' : 'y'}! ${o?.name || 'Host'} startuje` : fem ? 'Jestem gotowa' : 'Jestem gotowy', () => { me.ready = !me.ready; if (me.ready) { A.play('ok'); this.heroes[g.me]?.play('cheer'); this.cheerT = 1.6; } g.sendWho(); this.refreshRoom(); this.refresh(); });
       b.disabled = !here;
@@ -230,7 +266,7 @@ export class Lobby extends Base {
   }
   setCfg(o) { Object.assign(this.g.cfg, o); this.g.net.send('cfg', this.g.cfg); this.refreshRoom(); }
   cfgText() {
-    const d = this.g.diff;
+    const d = DIFF[this.g.cfg.diff];
     return `${{ easy: 'Domownicy śpią jak susły, a lista prezentów jest wspólna.', mid: 'Każde z was widzi listę drugiej osoby: dyktujcie sobie. Hałas budzi.', hard: 'Czujni domownicy, pies na straży i tylko dwa życia.' }[this.g.cfg.diff]} ${d.time / 60} min na dom, ${this.g.cfg.mode === 'short' ? 'jeden dom' : 'trzy domy'}.`;
   }
   async share() {
@@ -242,9 +278,9 @@ export class Lobby extends Base {
   }
   go() {
     const g = this.g;
-    g.run0 = { route: g.cfg.mode === 'short' ? ['dom3'] : ['dom1', 'dom2', 'dom3'], stats: { gates: 0, gatesMax: 0, hits: 0, shots: 0, gifts: 0, giftsMax: 0, caught: 0, pit: null, react: null, saved: 0, cookies: 0, pets: 0, fails: 0 } };
-    g.goto('warehouse', { seed: (Math.random() * 1e9) | 0, ...g.run0, cfg: g.cfg });
+    g.goto('warehouse', { seed: (Math.random() * 1e9) | 0, route: g.cfg.mode === 'short' ? ['dom3'] : ['dom1', 'dom2', 'dom3'], stats: newStats(), cfg: g.cfg });
   }
+  town() { this.g.goto('town', { map: 'miasto' }); }
 
   // ------------------------------------------------------------ postacie
   refresh() {
@@ -254,13 +290,13 @@ export class Lobby extends Base {
       const p = g.players[i], show = p && (i === g.me || g.net.peerHere);
       if (!show) { this.heroes[i]?.group.removeFromParent(); this.heroes[i] = null; return; }
       if (!this.heroes[i]) {
-        this.heroes[i] = new Hero(p.char, p.skin, p.hair);
+        this.heroes[i] = Hero.of(p);
         this.scene.add(this.heroes[i].group);
         g.parts.poof(this.xOf(i), 0, 0.2);
         this.heroes[i].play(i === g.me ? 'idle' : 'wave');
         if (i !== g.me) this.waveT = 2.4;
-      } else if (this.heroes[i].key !== p.char + p.skin + p.hair) {
-        this.heroes[i].set(p.char, p.skin, p.hair);
+      } else if (this.heroes[i].key !== wearKey(p)) {
+        this.heroes[i].apply(p);
         g.parts.poof(this.xOf(i), 0, 0.2, 0xffd6e6);
         A.play('poof');
       }
@@ -305,5 +341,6 @@ export class Lobby extends Base {
     this.sky.tick(dt);
     this.snow.update(dt, g.cam, g.uScale);
   }
-  dispose() { this.snow.dispose(); super.dispose(); }
+  dispose() { this.pu?.off(); this.snow.dispose(); super.dispose(); }
 }
+export const newStats = () => ({ gates: 0, gatesMax: 0, hits: 0, shots: 0, gifts: 0, giftsMax: 0, caught: 0, pit: null, react: null, saved: 0, cookies: 0, pets: 0, fails: 0, coins: 0 });

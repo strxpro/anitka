@@ -98,19 +98,41 @@ export function prop(name, mat = stdLit) {
   return m;
 }
 export const geo = (name) => lib[name].geometry;
+/** wiele kopii jednego modelu w jednym wywolaniu rysowania: list = [[x, y, z, obrot, skala], ...] */
+export function instanced(name, list, mat = stdLit) {
+  const im = new THREE.InstancedMesh(geo(name), mat, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new V3(0, 1, 0);
+  list.forEach(([x, y, z, r = 0, s = 1], i) => im.setMatrixAt(i, m.compose(new V3(x, y, z), q.setFromAxisAngle(up, r), new V3(s, s, s))));
+  im.computeBoundingSphere();
+  return im;
+}
+const palMats = new Map();
+/** material z podmienionymi kolorami palety (np. inny tynk domu) */
+export function tinted(over) {
+  const k = JSON.stringify(over);
+  if (!palMats.has(k)) palMats.set(k, litMaterial(paletteTexture(over)));
+  return palMats.get(k);
+}
 
 export async function loadLibs(onP = () => {}) {
-  const names = ['props', 'world', 'sleigh', 'podium', 'santa', 'mrs', 'elf', 'anim_human', 'reindeer', 'dog', 'dad', 'nonna', 'kid'];
+  const names = ['props', 'world', 'town', 'sleigh', 'podium', 'santa', 'mrs', 'elf', 'anim_human', 'reindeer', 'dog', 'dad', 'nonna', 'kid'];
   let n = 0;
   await Promise.all(names.map((k) => loadGLB(k).then((g) => {
-    if (['props', 'world', 'sleigh', 'podium'].includes(k)) g.scene.traverse((o) => { if (o.isMesh) lib[o.name] = o; });
+    if (['props', 'world', 'town', 'sleigh', 'podium'].includes(k)) g.scene.traverse((o) => { if (o.isMesh) lib[o.name] = o; });
     onP(++n / names.length);
   })));
 }
 
+/** pobiera pokoj zawczasu, zeby wejscie przez drzwi nie czekalo na siec */
+const warm = new Map();
+export function warmRoom(name) {
+  if (warm.has(name)) return;
+  warm.set(name, fetch(`/models/${name}.glb`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null));
+  new Image().src = `/models/${name}_lm.webp`;
+}
 /** pokoj z wypieczonym swiatlem */
 export async function loadRoom(name, meta) {
-  const [g, lm] = await Promise.all([loader.loadAsync(`/models/${name}.glb`), texLoader.loadAsync(`/models/${name}_lm.webp`)]);
+  const buf = warm.has(name) ? await warm.get(name) : null;
+  const [g, lm] = await Promise.all([buf ? loader.parseAsync(buf.slice(0), '/models/') : loader.loadAsync(`/models/${name}.glb`), texLoader.loadAsync(`/models/${name}_lm.webp`)]);
   lm.flipY = false;
   lm.colorSpace = THREE.SRGBColorSpace;
   lm.channel = 1;
@@ -160,6 +182,19 @@ const glowMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
 });
 export const glowUniforms = glowMat.uniforms;
+
+/** poswiata w podanych miejscach: list = [[x, y, z, kolor], ...] */
+export function glowAt(list) {
+  const P = [], C = [], Q = [], col = new THREE.Color();
+  for (const [x, y, z, c = 0xffc56b] of list) { P.push(x, y, z); col.set(c); C.push(col.r, col.g, col.b); Q.push(Math.random()); }
+  const b = new THREE.BufferGeometry();
+  b.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  b.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  b.setAttribute('ph', new THREE.Float32BufferAttribute(Q, 1));
+  const o = new THREE.Points(b, glowMat);
+  o.frustumCulled = false; o.renderOrder = 5; o.userData.geo = true;
+  return o;
+}
 
 export function glowPoints(g) {
   const idx = g.index.array, pos = g.attributes.position, uv = g.attributes.uv, n = pos.count;
