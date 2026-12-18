@@ -314,8 +314,8 @@ export class Factory extends RoomScene {
   on_perm({ perm }) { this.setPerm(perm); A.play('whoosh'); big('Przemeblowanie!', 'części zmieniły miejsca', 1.2, '#8fd3f0'); }
 
   // ------------------------------------------------------------ zmiana na czas
-  rq_go(w) {
-    if (w?.k === 'out') { if (!this.gone) { this.gone = true; this.g.goto('town', { map: this.args.home || 'miasto', at: this.args.at }, true); } return; }
+  rq_go(w, by = 0) {
+    if (w?.k === 'out') { if (!this.gone && !this.reading) { this.gone = true; this.g.goto('town', { map: this.args.home || 'miasto', at: this.args.at, by, veh: this.args.veh }, true); } return; }
     if (w?.k !== 'shift' || this.shift || this.mixing || this.gg) return;
     const L = this.level(), goal = Math.min(8, 3 + (L >> 1)), solo = this.g.solo, R = Math.random, pick = (o) => { const k = Object.keys(o); return k[(R() * k.length) | 0]; };
     this.cast('shift', { L, goal, time: Math.round((goal * 34 + 20 - Math.min(goal * 8, L * 2.5)) * (solo ? 1.35 : 1)), blind: L >= 4 && !solo ? 1 : 0, perm: this.mixed(),
@@ -448,7 +448,7 @@ export class Factory extends RoomScene {
       else if (h >= 0 && (this.hop[h] || (this.ex && this.exH === h))) c = { icon: 'up', label: 'Wyjmij', fn: () => this.ask('hop', { h }) };
       else if (sl?.part) c = { icon: 'hand', label: 'Weź', fn: () => this.ask('slot', { i: this.slots.indexOf(sl) }) };
       else if (st) c = { icon: 'hand', label: 'Weź', fn: () => this.ask('take', { s: st.s }) };
-      else if (pad?.k === 'out') c = { icon: 'door', label: 'Wyjdź', fn: () => this.propose({ k: 'out' }, 'Wracamy do miasteczka?') };
+      else if (pad?.k === 'out') c = { icon: 'door', label: 'Wyjdź', fn: () => (this.shift ? this.propose({ k: 'out' }, 'Wracamy do miasteczka? Zmiana przepadnie.') : this.pass({ k: 'out' })) };
       else if (pad?.k === 'album') c = { icon: 'star', label: 'Album', fn: () => this.album() };
       else if (pad) c = { icon: 'flag', label: 'Zmiana', fn: () => this.propose({ k: 'shift' }, `Zaczynamy zmianę nr ${this.level()}?`) };
     }

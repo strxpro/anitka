@@ -6,16 +6,18 @@ import { initInput, releaseStick, takeTaps } from './input.js';
 import { loadLibs, glowUniforms, clamp } from './assets.js';
 import { Hero, Npc, Beast } from './character.js';
 import { Particles } from './fx.js';
-import { Labels, Loading, clearUI, add, el, button, wait, ICON, confirmBox, cover } from './ui.js';
+import { Labels, Loading, clearUI, add, el, button, wait, ICON, confirmBox, cover, toast } from './ui.js';
 import { emoButton } from './emotki.js';
 import { profile } from './profil.js';
+import { hers, collection } from './listy.js';
 import { levelOf } from './poziomy.js';
 import { Lobby } from './scenes/lobby.js';
 import { Warehouse } from './scenes/warehouse.js';
 import { Flight } from './scenes/flight.js';
 import { House } from './scenes/house.js';
 import { Finale } from './scenes/finale.js';
-import { Town } from './scenes/town.js';
+import { Town, MAPS } from './scenes/town.js';
+import { Coast } from './scenes/coast.js';
 import { Visit } from './scenes/visit.js';
 import { Factory } from './scenes/factory.js';
 import { Shop } from './scenes/shop.js';
@@ -133,7 +135,8 @@ class Game {
       mine ? null : el('p', null, [...this.holds.values()][0]),
       mine ? button('btn', 'Gramy dalej', () => { this.net.send('menu', 'resume'); this.hold('mine', false); }) : null,
       button('btn.alt', A.isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk', (b) => { A.setMuted(!A.isMuted()); b.lastChild.textContent = A.isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'; }),
-      town && this.net.host ? button('btn.alt', 'Wróć do miasteczka', () => this.goto('town', { map: this.cur.args.home, at: this.cur.args.at }, true)) : null,
+      mine && hers(this) ? button('btn.alt', 'Moje listy', () => collection(() => this.scene?.music?.())) : null,
+      town && this.net.host ? button('btn.alt', 'Wróć do miasteczka', () => this.goto('town', { map: this.cur.args.home, at: this.cur.args.at, veh: this.cur.args.veh }, true)) : null,
       button('btn.alt', 'Wróć do lobby', () => confirmBox('Do lobby?', 'Ta rozgrywka skończy się dla was obojga.', 'Gramy dalej', 'Wychodzimy', () => { this.net.send('menu', 'lobby'); this.toLobby(); }))));
     add(this.holdN);
     releaseStick();
@@ -172,7 +175,8 @@ class Game {
     this.holds?.clear(); this.paused = false;
     this.reading = false;
     releaseStick();
-    const C = SCENES[m.name], lobby = m.name === 'lobby', quick = !!m.quick && !lobby;
+    // wybrzeze to tez "miasteczko", tylko z wlasna scena: ulice na zboczu zamiast okraglego placu
+    const C = m.name === 'town' && MAPS[m.args.map]?.coast ? Coast : SCENES[m.name], lobby = m.name === 'lobby', quick = !!m.quick && !lobby;
     this.labels.clear();
     clearUI();
     // drzwi w miasteczku: zamiast ekranu ladowania krotkie sciemnienie
@@ -220,6 +224,8 @@ class Game {
     if (snap?.$c) s.coins?.restore(snap.$c);
     s.live = true;
     if (quick) cover(false, true);
+    // drzwi otworzyla druga osoba: wiadomo, dlaczego nagle jestesmy gdzie indziej
+    if (quick && !this.solo && m.args.by !== undefined && m.args.by !== this.me) toast(`${this.mate} otwiera drzwi`);
     for (const fn of s.queue || []) fn(s);
   }
 
@@ -257,6 +263,8 @@ class Game {
 
 async function boot() {
   initInput();
+  // prosba do telefonu, zeby nie kasowal zapisanych listow, monet i postepow, gdy brakuje miejsca
+  try { navigator.storage?.persist?.().catch(() => {}); } catch { /* starsza przegladarka */ }
   const g = new Game();
   window.__game = g;
   const ld = new Loading('Rozgrzewamy silnik', 'Scuderia Mikołaj');

@@ -21,6 +21,12 @@ const float = (s, t, x, z, c = '#ffc94d', y = 1.7) => s.g.labels.float(t, new V3
 const f1 = (v) => +v.toFixed(1), f2 = (v) => +v.toFixed(2);
 const onFoot = (p) => p.ride === undefined && !p.rd;
 const any = (a) => a[(Math.random() * a.length) | 0];
+/** pizza na skuterze: ile adresow, ile czasu i jak dlugo pizza trzyma cieplo na danym poziomie */
+const PZ = { n: (l) => Math.min(6, 3 + ((l - 1) >> 1)), T: (l) => 40 + PZ.n(l) * Math.max(19, 28 - l), warm: (l) => Math.max(24, 44 - l * 2) };
+const PIZZE = ['Margherita', 'Capricciosa', 'Quattro Formaggi', 'Diavola', 'Prosciutto', 'Funghi', 'Marinara', 'Hawajska (ciii…)'];
+const GRAZIE = ['Grazie mille!', 'Mamma mia, jeszcze ciepła!', 'Bravissimi! Reszty nie trzeba.', 'Najszybsza pizza na wybrzeżu!', 'Che bella! Dziękuję!', 'Pachnie jak u nonny!', 'Grazie! Wesołych Świąt!'];
+const BOXG = new THREE.BoxGeometry(0.52, 0.09, 0.52), BOXC = new THREE.MeshLambertMaterial({ color: 0xfff1de }), BOXM = [BOXC, BOXC, new THREE.MeshLambertMaterial({ color: 0xd5263a }), BOXC, BOXC, BOXC];
+const LEMG = new THREE.IcosahedronGeometry(0.2, 1).scale(0.86, 1, 0.86), LEMM = new THREE.MeshLambertMaterial({ color: 0xffe14d, emissive: 0x6a5200, flatShading: true });
 
 export const QUESTS = {
   // ---------------------------------------------------------------- paczka, ktora parzy w rece
@@ -323,8 +329,9 @@ export const QUESTS = {
   // ---------------------------------------------------------------- bramki na skuterze, liczy sie tylko jazda we dwoje
   wyscig: {
     name: (s) => (s.veh.kind === 'sanki' ? 'Saneczkowe Grand Prix' : 'Grand Prix skutera'), time: 80, coins: 36,
-    txt: (s) => (s.g.solo ? 'Wsiadaj i zalicz wszystkie bramki, zanim skończy się czas.' : 'Bramki liczą się tylko wtedy, gdy jedziecie we dwoje. Jedno kieruje, drugie trzyma się mocno i macha laską!'),
+    txt: (s) => (s.g.solo ? 'Wsiadaj i zalicz wszystkie bramki, zanim skończy się czas.' : s.split ? 'Bramki liczą się tylko wtedy, gdy jedziecie we dwoje. Jedno dodaje gazu i hamuje, drugie skręca. Zgrajcie się!' : 'Bramki liczą się tylko wtedy, gdy jedziecie we dwoje. Jedno kieruje, drugie trzyma się mocno i macha laską!'),
     make(s) {
+      if (s.track) return s.track();
       const n = 8, a0 = Math.random() * 6.28, dir = Math.random() < 0.5 ? 1 : -1, cp = [];
       for (let i = 0; i < n; i++) {
         let ok = null;
@@ -337,8 +344,8 @@ export const QUESTS = {
     place(s, q) { [0, 1].forEach((k) => { const c = q.d.cp[q.n + k], m = q.m[k]; m.visible = !!c; if (c) move(s, m, c[0], c[1]); }); },
     host(s, q) { const v = s.veh, c = q.d.cp[q.n]; if (c && v.drv >= 0 && (s.g.solo || v.pas >= 0) && Math.hypot(v.x - c[0], v.z - c[1]) < 2.6) s.cast('qe', { e: 'cp', n: q.n + 1 }); },
     ev(s, q, d) {
-      const c = q.d.cp[q.n];
-      s.g.parts.confetti(c[0], 1.6, c[1], 16, 4); A.play('gate', q.n); s.coins.burst(c[0], 1.2, c[1], 2);
+      const c = q.d.cp[q.n], y = s.groundY(c[0], c[1]);
+      s.g.parts.confetti(c[0], y + 1.6, c[1], 16, 4); A.play('gate', q.n); s.coins.burst(c[0], y + 1.2, c[1], 2);
       q.n = d.n;
       if (q.n >= q.d.cp.length) { q.m[0].visible = false; if (s.g.net.host) s.qfinish(true); } else this.place(s, q);
     },
@@ -353,7 +360,7 @@ export const QUESTS = {
   zdjecie: {
     name: () => 'Zdjęcie do albumu', time: 75, coins: 26,
     txt: (s) => (s.g.solo ? 'Fotograf czeka! Stań w różowym kole i zrób emotkę, o którą prosi.' : 'Fotograf czeka! Stańcie oboje w różowym kole i zróbcie tę samą emotkę, o którą prosi. Zdjęcie trafi do albumu.'),
-    make(s) { const [a] = s.floorSpots(1, { clear: 2.6, far: 7, rmin: 9, rmax: 17 }); return { emo: any(s.g.solo ? ['serce', 'hura', 'taniec', 'hej', 'piruet'] : ['serce', 'hura', 'taniec', 'tul', 'piatka', 'buziak', 'floss']), at: (a || [0, 11]).map(f1) }; },
+    make(s) { const [a] = s.photoSpots ? [any(s.photoSpots)] : s.floorSpots(1, { clear: 2.6, far: 7, rmin: 9, rmax: 17 }); return { emo: any(s.g.solo ? ['serce', 'hura', 'taniec', 'hej', 'piruet'] : ['serce', 'hura', 'taniec', 'tul', 'piatka', 'buziak', 'floss']), at: (a || [0, 11]).map(f1) }; },
     begin(s, q) { q.em = [-99, -99]; q.mk = ring(s, 2.3, 0xff6fa8, ...q.d.at); },
     emoted(s, q, p, k, close) {
       if (!s.g.net.host || q.shot || k !== q.d.emo) return;
@@ -363,7 +370,7 @@ export const QUESTS = {
       if (close) q.em[1 - p] = s.t;
       if (s.g.solo || Math.abs(q.em[0] - q.em[1]) < 4) { q.shot = true; s.cast('qe', { e: 'snap' }); s.after(2.7, () => s.q === q && s.qfinish(true)); }
     },
-    ev(s, q) { q.shot = true; q.mk.visible = false; s.snap(q.d.at); },
+    ev(s, q) { q.shot = true; q.mk.visible = false; s.snap(s.shotDir?.(q.d.at) || q.d.at); },
     tick(s, q) { q.mk.tick(s.t); },
     way: (s, q) => (q.shot ? null : [q.d.at, 'Fotograf']),
     hud: (s, q) => `Emotka: ${EMO[q.d.emo].i} ${EMO[q.d.emo].n}` + (s.g.solo ? '' : ' · oboje, w kole'),
@@ -374,7 +381,7 @@ export const QUESTS = {
   skarb: {
     name: () => 'Mapa skarbów', time: 120, coins: 40, ctxLow: true,
     txt: (s) => (s.g.solo ? 'Trzy skarby pod ziemią. Kop i patrz: zimno, ciepło, gorąco!' : 'Jedno widzi czerwony X, ale nie ma łopaty. Drugie ma łopatę, ale nie widzi nic. Prowadźcie się! Po każdym skarbie zamiana.'),
-    make(s) { const sp = s.floorSpots(3, { clear: 1.3, apart: 9, far: 8 }).map((p) => p.map(f1)); while (sp.length < 3) sp.push([sp.length * 6 - 6, 11]); return { sp, nav: (Math.random() * 2) | 0 }; },
+    make(s) { const sp = (s.digSpots?.() || s.floorSpots(3, { clear: 1.3, apart: 9, far: 8 })).map((p) => p.map(f1)); while (sp.length < 3) sp.push([sp.length * 6 - 6, 11]); return { sp, nav: (Math.random() * 2) | 0 }; },
     nav: (s, q) => (s.g.solo ? -1 : (q.d.nav + q.n) % 2),
     begin(s, q) { q.n = 0; q.chest = []; q.x = ring(s, 0.75, 0xd5263a); this.place(s, q); },
     place(s, q) { const [x, z] = q.d.sp[q.n]; move(s, q.x, x, z); q.x.visible = this.nav(s, q) === s.my.i; },
@@ -394,8 +401,8 @@ export const QUESTS = {
         if (d.h < 3) { float(s, ['Zimno', 'Ciepło', 'Gorąco!'][d.h], d.x, d.z, ['#8fd3f0', '#ffc94d', '#ff8095'][d.h], 2); A.play(d.h ? 'tick' : 'back'); return; }
         const c = prop('skrzynia', s.B.mat);
         c.position.set(d.x + Math.sin(pl.r) * 0.9, y, d.z + Math.cos(pl.r) * 0.9); c.rotation.y = pl.r + 0.4; s.scene.add(c); q.chest.push(c);
-        P.confetti(c.position.x, 1.2, c.position.z, 26, 4.5); A.play('perfect'); A.play('kasa');
-        s.coins.burst(c.position.x, 1.1, c.position.z, 6);
+        P.confetti(c.position.x, y + 1.2, c.position.z, 26, 4.5); A.play('perfect'); A.play('kasa');
+        s.coins.burst(c.position.x, y + 1.1, c.position.z, 6);
         q.n++;
         if (q.n >= 3) { q.x.visible = false; if (s.g.net.host) s.qfinish(true); return; }
         this.place(s, q);
@@ -412,37 +419,230 @@ export const QUESTS = {
     hud(s, q) { const n = `Skarby: ${q.n} / 3 · `; return s.g.solo ? n + 'kop i szukaj' : this.nav(s, q) === s.my.i ? n + `widzisz X, prowadź: ${s.g.mate}` : n + `kop tam, gdzie pokaże ${s.g.mate}`; },
     end(s, q) { drop(q.x, ...q.chest); },
   },
+
+  // ---------------------------------------------------------------- wybrzeze: pizza na skuterze pod adresy z zamowien
+  pizza: {
+    where: 'coast', name: () => 'Pizza na skuterze', time: 121, coins: (s) => 24 + 4 * Math.min(10, s.pizzaLvl()),
+    timeOf: (s) => PZ.T(s.pizzaLvl()),
+    info: (s) => { const l = s.pizzaLvl(); return `Poziom ${l} · adresy: ${PZ.n(l)} · `; },
+    txt: (s) => (s.g.solo ? 'Wsiadaj na skuter i rozwieź pizze pod adresy z zamówień. Zatrzymaj się pod domem i naciśnij „Podaj”. Im cieplejsza pizza, tym większy napiwek!' : 'Rozwieźcie pizze pod adresy z zamówień. We dwoje na skuterze jedno dodaje gazu i hamuje, a drugie skręca. Ciepła pizza to większy napiwek!'),
+    make(s) {
+      const lvl = s.pizzaLvl(), n = PZ.n(lvl), L = s.addr, pool = L.map((a, i) => i).filter((i) => L[i].lv <= lvl), stops = [];
+      // kolejne adresy nie leza obok siebie: jest po co jechac
+      for (let t = 0; t < 200 && stops.length < n && pool.length; t++) {
+        const k = (Math.random() * pool.length) | 0, a = L[pool[k]], last = stops.length ? L[stops.at(-1)[0]] : { x: s.veh.home[0], z: s.veh.home[1] };
+        if (t < 150 && Math.hypot(a.x - last.x, a.z - last.z) < 22) continue;
+        stops.push([pool.splice(k, 1)[0], (Math.random() * PIZZE.length) | 0]);
+      }
+      return { lvl, T: PZ.T(lvl), stops };
+    },
+    begin(s, q) {
+      const v = s.veh, N = q.d.stops.length;
+      Object.assign(q, { n: 0, heat: 1, tips: 0 });
+      // skuter czeka pod pizzeria, chyba ze ktos na nim wlasnie siedzi
+      if (v.drv < 0 && v.pas < 0) { [v.x, v.z, v.r] = v.home; v.tx = undefined; v.v = 0; }
+      q.mk = ring(s, 2.6, 0xff8a4a);
+      q.bag = new THREE.Group();
+      for (let i = 0; i < N; i++) { const b = new THREE.Mesh(BOXG, BOXM); b.position.y = i * 0.1; b.rotation.y = (i % 3) * 0.12; q.bag.add(b); }
+      q.bag.position.set(0, 0.86, -1.16); v.tilt.add(q.bag);
+      this.place(s, q);
+      s.after(3.3, () => { const st = q.d.stops[q.n]; if (s.q === q && !q.over && st) big(s.addr[st[0]].name, `${PIZZE[st[1]]} · 1 z ${N}`, 1.7, '#ffc94d'); });
+    },
+    place(s, q) { const a = s.addr[q.d.stops[q.n][0]]; move(s, q.mk, a.x, a.z); q.bag.children.forEach((b, i) => (b.visible = i < q.d.stops.length - q.n)); },
+    /** k > 1: host patrzy lagodniej, bo pozycje skutera z drugiego telefonu zna z malym opoznieniem */
+    near(s, q, k = 1) { const v = s.veh, a = s.addr[q.d.stops[q.n]?.[0]]; return !!a && Math.hypot(v.x - a.x, v.z - a.z) < 4.6 * k && Math.abs(v.v) < 3.2 * k; },
+    host(s, q, dt) { q.heat = Math.max(0, q.heat - dt / PZ.warm(q.d.lvl)); },
+    rq(s, q, d, p) {
+      if (d.a !== 'give' || q.n >= q.d.stops.length || s.pl[p]?.ride === undefined || !this.near(s, q, 1.4)) return;
+      const duo = !s.g.solo && s.veh.drv >= 0 && s.veh.pas >= 0;
+      s.cast('qe', { e: 'ok', n: q.n + 1, tip: 2 + Math.round(q.heat * (4 + q.d.lvl * 0.5)) + (duo ? 2 : 0), duo: duo ? 1 : 0 });
+    },
+    ev(s, q, d) {
+      if (d.e !== 'ok' || d.n !== q.n + 1) return;
+      const a = s.addr[q.d.stops[q.n][0]], y = s.groundY(a.x, a.z), N = q.d.stops.length;
+      q.n = d.n; q.heat = 1; q.tips += d.tip;
+      s.knock?.(a, any(GRAZIE));
+      s.g.parts.confetti(a.x, y + 1.6, a.z, 18, 4); A.play('ding'); A.play('perfect'); A.buzz(20);
+      s.coins.burst(a.x, y + 1.3, a.z, d.tip);
+      float(s, `+${d.tip} napiwku${d.duo ? ' · we dwoje!' : ''}`, a.x, a.z, '#ffc94d', 2.7);
+      if (q.n >= N) { q.mk.visible = false; q.bag.visible = false; if (s.g.net.host) s.after(1.2, () => s.q === q && s.qfinish(true)); return; }
+      this.place(s, q);
+      const st = q.d.stops[q.n];
+      big(s.addr[st[0]].name, `${PIZZE[st[1]]} · ${q.n + 1} z ${N}`, 1.6, '#ffc94d');
+    },
+    tick(s, q, dt) {
+      const v = s.veh;
+      q.mk.tick(s.t);
+      if (q.n < q.d.stops.length && Math.random() < dt * 6 * q.heat) s.g.parts.emit(v.x - Math.sin(v.r) * 1.15, s.groundY(v.x, v.z) + 1.25, v.z - Math.cos(v.r) * 1.15, { vy: 0.9, size: 0.13, grow: 0.5, life: 0.6, color: 0xfff1e3, a: 0.4 });
+    },
+    pack: (q) => [f2(q.heat)],
+    unpack(s, q, a) { q.heat = a[0]; },
+    ctx(s, q) { return s.my.ride !== undefined && this.near(s, q) ? { icon: 'pizza', label: 'Podaj', hot: true, fn: () => s.ask('qa', { a: 'give' }) } : null; },
+    way(s, q) { const v = s.veh, st = q.d.stops[q.n]; if (!st) return null; const a = s.addr[st[0]]; return s.my.ride === undefined ? [[v.x, v.z], 'Skuter'] : [[a.x, a.z], a.name]; },
+    hud(s, q) { const st = q.d.stops[q.n], N = q.d.stops.length; return st ? `${q.n + 1} / ${N} · ${PIZZE[st[1]]} → ${s.addr[st[0]].name}` + (s.my.ride === undefined ? ' · wsiadaj!' : '') : `Rozwiezione! Napiwki: ${q.tips}`; },
+    prog: (q) => q.heat,
+    won(s, q) { if (q.d.lvl >= (bag.pizza || 1)) { bag.pizza = q.d.lvl + 1; s.after(2.7, () => !s.dead && big(`Pizza: poziom ${bag.pizza}`, 'więcej adresów, większe napiwki', 2, '#ff9dc4')); } },
+    end(s, q) { drop(q.mk, q.bag); },
+  },
+
+  // ---------------------------------------------------------------- wybrzeze: jedno trzesie drzewkami, drugie lapie cytryny pod gorka
+  cytryny: {
+    where: 'coast', name: () => 'Cytrynowy deszcz', time: 95, coins: 32,
+    txt: (s) => (s.g.solo ? 'Stuknij laską w drzewko cytrynowe i łap cytryny, zanim stoczą się na ulicę!' : 'Jedno stuka laską w drzewka na górze gaju, drugie łapie cytryny na dole, zanim stoczą się na ulicę. Zamieniajcie się!'),
+    make: (s) => ({ need: s.g.solo ? 10 : 16 }),
+    begin(s, q) {
+      q.n = 0; q.lost = 0;
+      q.lem = Array.from({ length: 14 }, () => { const m = new THREE.Mesh(LEMG, LEMM); m.visible = false; s.scene.add(m); return { m, on: false, x: 0, z: 0, tx: 0, tz: 0, vx: 0, vz: 0 }; });
+      q.mk = ring(s, 2.2, 0xffe14d, ...s.groveAt);
+    },
+    struck(s, q, p, reach) {
+      const ids = [];
+      s.grove.forEach((t, i) => { const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz); if (d < reach + 0.9 && (d < 1.2 || Math.abs(wrapPi(Math.atan2(dx, dz) - p.r)) < 1.3)) ids.push(i); });
+      if (ids.length) s.ask('qa', { a: 'shake', i: ids });
+    },
+    rq(s, q, d) {
+      if (d.a !== 'shake') return;
+      for (const i of d.i) {
+        const t = s.grove[i];
+        if (!t || (t.cd || 0) > s.t) continue;
+        t.cd = s.t + 2.2;
+        const free = q.lem.map((l, k) => (l.on ? -1 : k)).filter((k) => k >= 0).slice(0, s.g.solo ? 2 : 3);
+        if (free.length) s.cast('qe', { e: 'drop', i, l: free.map((k) => [k, f2((Math.random() - 0.5) * 2.4), f2(1 + Math.random() * 1.2)]) });
+      }
+    },
+    host(s, q, dt) {
+      const [x0, x1, zEnd] = s.groveBox, sp = s.g.solo ? 2.6 : 3.6;
+      q.lem.forEach((l, k) => {
+        if (!l.on) return;
+        l.vz = Math.min(sp, l.vz + 3 * dt);
+        l.x += l.vx * dt; l.z += l.vz * dt;
+        if (l.x < x0 || l.x > x1) { l.x = clamp(l.x, x0, x1); l.vx *= -1; }
+        const c = s.pl.find((p) => onFoot(p) && Math.hypot(p.x - l.x, p.z - l.z) < 1.15);
+        if (c) { l.on = false; s.cast('qe', { e: 'got', k, p: c.i, n: q.n + 1 }); } else if (l.z > zEnd) { l.on = false; s.cast('qe', { e: 'splat', k }); }
+      });
+    },
+    ev(s, q, d) {
+      const P = s.g.parts;
+      if (d.e === 'drop') {
+        const t = s.grove[d.i];
+        t.wob = 1; A.play('knock'); A.play('pop');
+        P.burst(8, t.x, t.y + 2.2, t.z, () => ({ vx: (Math.random() - 0.5) * 3, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 3, g: 8, color: 0x5f9a3a, size: 0.14, life: 0.6, kind: 2.2 }));
+        for (const [k, vx, vz] of d.l) { const l = q.lem[k]; Object.assign(l, { on: true, x: t.x, z: t.z + 0.7, tx: t.x, tz: t.z + 0.7, vx, vz }); l.m.visible = true; }
+      } else if (d.e === 'got') {
+        const l = q.lem[d.k], p = s.pl[d.p];
+        l.on = false; l.m.visible = false; q.n = d.n;
+        A.play('pick'); P.sparkle(l.x, s.groundY(l.x, l.z) + 0.6, l.z, 6, 0xffe14d);
+        float(s, `${q.n} / ${q.d.need}`, p.x, p.z, '#ffe14d', 2.3);
+        if (q.n >= q.d.need && s.g.net.host) s.qfinish(true);
+      } else if (d.e === 'splat') {
+        const l = q.lem[d.k];
+        l.on = false; l.m.visible = false; q.lost++;
+        P.poof(l.x, s.groundY(l.x, l.z), l.z, 0xffe14d);
+        if (s.dist(s.my, l.x, l.z) < 14) A.play('thump', 0.3);
+      }
+    },
+    tick(s, q, dt) {
+      const host = s.g.net.host;
+      for (const l of q.lem) {
+        if (!l.on) continue;
+        if (!host) { l.x = damp(l.x, l.tx, 10, dt); l.z = damp(l.z, l.tz, 10, dt); }
+        l.m.position.set(l.x, s.groundY(l.x, l.z) + 0.2, l.z);
+        l.m.rotation.x += dt * 7; l.m.rotation.z += dt * 2;
+      }
+      q.mk.tick(s.t);
+    },
+    pack: (q) => q.lem.map((l) => (l.on ? [f1(l.x), f1(l.z)] : 0)),
+    unpack(s, q, a) { a.forEach((v, i) => { if (v && q.lem[i]) [q.lem[i].tx, q.lem[i].tz] = v; }); },
+    way(s, q) { const l = q.lem.filter((x) => x.on).sort((a, b) => s.dist(s.my, a.x, a.z) - s.dist(s.my, b.x, b.z))[0]; return l ? [[l.x, l.z], 'Cytryna'] : [s.groveAt, 'Gaj']; },
+    hud: (s, q) => `Cytryny: ${q.n} / ${q.d.need}` + (q.lem.some((l) => l.on) ? ' · łap!' : ' · stuknij drzewko laską'),
+    prog: (q) => q.n / q.d.need,
+    end(s, q) { drop(q.mk, ...q.lem.map((l) => l.m)); },
+  },
+
+  // ---------------------------------------------------------------- wybrzeze: pit stop przy bolidzie Charlesa, cztery kola na czas
+  pitstop: {
+    where: 'coast', name: () => 'Pit stop', time: 40, coins: 30,
+    timeOf: (s) => (s.g.solo ? 40 : 30),
+    info: () => (bag.best.pit ? `Rekord: ${bag.best.pit.toFixed(1)} s · ` : ''),
+    txt: (s) => (s.g.solo ? 'Cztery koła bolidu do wymiany! Przy każdym trzy ruchy: odkręć, załóż, dokręć. Charles mierzy czas.' : 'Cztery koła bolidu do wymiany! Przy każdym trzy ruchy: odkręć, załóż, dokręć. Podzielcie się kołami, bo Charles mierzy czas.'),
+    make: (s) => ({ T: s.g.solo ? 40 : 30 }),
+    begin(s, q) {
+      q.n = 0; q.cd = [0, 0];
+      q.w = s.pit.map(([x, z]) => {
+        const m = ring(s, 0.66, 0xd5263a, x, z), t = prop('tyres'), c = s.pitAt, k = 0.8;
+        m.arrow.visible = false;
+        t.scale.setScalar(0.62); t.position.set(c[0] + (x - c[0]) * k, s.groundY(x, z) + 0.24, c[1] + (z - c[1]) * k); s.scene.add(t);
+        return { x, z, n: 0, m, t };
+      });
+      s.say?.('Box, box! Cztery koła, czas start!', 2.4);
+    },
+    /** kolo, przy ktorym stoi gracz i ktore jeszcze nie jest gotowe */
+    at(s, q, p) { return q.w.findIndex((w) => w.n < 3 && Math.hypot(p.x - w.x, p.z - w.z) < 1.35); },
+    rq(s, q, d, p) {
+      const pl = s.pl[p], w = q.w[d.i];
+      if (d.a !== 'w' || !w || w.n >= 3 || !onFoot(pl) || q.cd[p] > s.t || Math.hypot(pl.x - w.x, pl.z - w.z) > 2.2) return;
+      q.cd[p] = s.t + 0.42;
+      s.cast('qe', { e: 'w', i: d.i, n: w.n + 1, p, T: q.n === 11 ? f1(q.d.T - q.t) : undefined });
+    },
+    ev(s, q, d) {
+      const w = q.w[d.i], pl = s.pl[d.p], P = s.g.parts, y = s.groundY(w.x, w.z);
+      if (d.e !== 'w' || !w || d.n !== w.n + 1) return;
+      w.n = d.n; q.n++;
+      pl.busy = true; pl.busyAnim = 'place'; pl.r = Math.atan2(s.pitAt[0] - pl.x, s.pitAt[1] - pl.z);
+      s.after(0.3, () => { pl.busy = false; });
+      if (w.n === 1) { A.play('knock'); w.t.visible = false; P.poof(w.t.position.x, y + 0.4, w.t.position.z, 0x3a3040); }
+      else if (w.n === 2) { A.play('pop'); w.t.visible = true; w.t.scale.setScalar(0.3); w.pop = s.t; }
+      else { A.play('ding'); A.play('gate', q.n / 3); w.m.visible = false; P.confetti(w.x, y + 1.2, w.z, 12, 3.5); float(s, `${q.w.filter((x) => x.n >= 3).length} / 4`, w.x, w.z, '#5fd08a', 2); }
+      if (pl.me) A.buzz(15);
+      if (q.n >= 12) { q.res = d.T ?? f1(q.d.T - q.t); if (s.g.net.host) s.qfinish(true); }
+    },
+    tick(s, q) { for (const w of q.w) { w.m.tick(s.t + w.x); if (w.pop) { const k = Math.min(1, (s.t - w.pop) / 0.25); w.t.scale.setScalar(0.3 + 0.32 * k * (2 - k)); if (k >= 1) w.pop = 0; } } },
+    ctx(s, q) {
+      const p = s.my, i = onFoot(p) && !p.busy ? this.at(s, q, p) : -1;
+      return i < 0 ? null : { icon: 'wrench', label: ['Odkręć', 'Załóż', 'Dokręć'][q.w[i].n], hot: true, fn: () => s.ask('qa', { a: 'w', i }) };
+    },
+    way(s, q) { const p = s.my, w = q.w.filter((x) => x.n < 3).sort((a, b) => s.dist(p, a.x, a.z) - s.dist(p, b.x, b.z))[0]; return w && s.dist(p, w.x, w.z) > 1.3 ? [[w.x, w.z], 'Koło'] : null; },
+    hud: (s, q) => `Koła: ${q.w.filter((w) => w.n >= 3).length} / 4 · ${(q.res ?? q.d.T - q.t).toFixed(1)} s` + (s.g.solo ? '' : ' · podzielcie się!'),
+    prog: (q) => q.n / 12,
+    won(s, q) {
+      const t = q.res ?? 99, best = bag.best.pit, rec = !(best <= t), fast = s.g.solo ? 17 : 11;
+      if (rec) bag.best.pit = t;
+      s.after(2.5, () => !s.dead && big(`Pit stop: ${t.toFixed(1)} s`, rec ? 'nowy rekord!' : `rekord: ${best.toFixed(1)} s`, 2.2, '#ff9dc4'));
+      s.pitSay?.(t < fast ? 0 : t < fast + 7 ? 1 : 2);
+    },
+    end(s, q) { drop(...q.w.flatMap((w) => [w.m, w.t])); },
+  },
 };
 
 const META = {
   kurier: ['🎁', 'Parząca paczka: podawajcie ją sobie w biegu'], jamnik: ['🐶', 'Złapcie jamnika, zachodząc go z dwóch stron'], kula: ['⚪', 'Wielka kula rusza tylko pchana razem'], swiatla: ['💡', 'Dwie płyty, na które trzeba stanąć naraz'],
   balwany: ['⛄', 'Brońcie placu przed złymi bałwanami'], wyscig: ['🏁', 'Bramki na skuterze, tylko we dwoje'], zdjecie: ['📸', 'Ta sama emotka i zdjęcie do albumu'], skarb: ['🗺️', 'Jedno widzi X, drugie ma łopatę'],
+  pizza: ['🍕', 'Pizza pod adresy: jedno gaz, drugie skręt'], cytryny: ['🍋', 'Trzęś drzewkami i łap cytryny pod górką'], pitstop: ['🏎️', 'Cztery koła bolidu na czas'],
 };
 for (const [k, [ico, short]] of Object.entries(META)) Object.assign(QUESTS[k], { ico, short });
-const POOL = Object.keys(QUESTS);
 /** miesza sie do sceny miasteczka: kazda mini gra ma swoje stanowisko, a jedna jest polecana i placi wiecej */
 export const questMixin = {
   initQuests() { this.q = null; this.offer = null; this.qlast = []; },
-  /** host: nastepna polecana gra (bez powtorek z ostatnich trzech) */
+  /** host: nastepna polecana gra sposrod tych, ktore maja tu swoje kola (bez powtorek z ostatnich) */
   newOffer() {
-    if (!this.g.net.host || this.q || this.dead) return;
-    const pool = POOL.filter((k) => !this.qlast.includes(k)), k = any(pool);
-    this.qlast = [...this.qlast, k].slice(-3);
+    if (!this.g.net.host || this.q || this.dead || !this.stations?.length) return;
+    const all = this.stations.map((s) => s.k), pool = all.filter((k) => !this.qlast.includes(k)), k = any(pool.length ? pool : all);
+    this.qlast = [...this.qlast, k].slice(-Math.max(1, Math.min(3, all.length - 2)));
     this.cast('offer', { k });
   },
   on_offer({ k }) { this.offer = k; if (this.t > 4) A.play('ding'); this.giver?.n.play('wave'); this.stationTags?.(); },
-  qpay(Q, hot) { return Math.round((Q.coins + Math.min(30, bag.quests * 2)) * (hot ? 1.5 : 1)); },
+  qpay(Q, hot) { return Math.round(((typeof Q.coins === 'function' ? Q.coins(this) : Q.coins) + Math.min(30, bag.quests * 2)) * (hot ? 1.5 : 1)); },
   /** okienko przy stanowisku: co to za gra i czy gramy */
   offerBox(k = this.offer) {
     if (this.qbox || this.q || !QUESTS[k]) return;
     const Q = QUESTS[k], hot = k === this.offer, close = () => { this.qbox?.remove(); this.qbox = null; };
-    this.qbox = el('div.banner.game', null, el('h3', null, `${Q.ico} ${Q.name(this)}`), el('p', null, Q.txt(this)), el('p.pay', null, `Czas: ${Q.time} s · nagroda: `, el('b', null, `${this.qpay(Q, hot)} monet`), hot ? ' ★ polecana' : ''),
+    this.qbox = el('div.banner.game', null, el('h3', null, `${Q.ico} ${Q.name(this)}`), el('p', null, Q.txt(this)), el('p.pay', null, `${Q.info?.(this) || ''}Czas: ${Q.timeOf?.(this) ?? Q.time} s · nagroda: `, el('b', null, `${this.qpay(Q, hot)} monet`), hot ? ' ★ polecana' : ''),
       el('div.row', null, button('btn', this.g.solo ? 'Gram!' : 'Gramy!', () => { close(); this.ask('qstart', { k }); }), button('btn.alt', 'Później', close)));
     add(this.qbox);
   },
   rq_qstart({ k } = {}) { if (this.q || !QUESTS[k]) return; this.cast('q', { k, d: QUESTS[k].make(this), hot: k === this.offer ? 1 : 0 }); },
   on_q({ k, d, hot }) {
-    const Q = QUESTS[k], q = (this.q = { k, d, t: Q.time, hot: !!hot });
+    const Q = QUESTS[k], q = (this.q = { k, d, t: d.T || Q.time, hot: !!hot });
     this.qbox?.remove(); this.qbox = null;
     this.offer = null; this.guide = null;
     this.giver?.n.play('idle');
@@ -473,7 +673,7 @@ export const questMixin = {
     if (quiet) return;
     if (ok) {
       const pay = this.qpay(Q, q.hot), was = this.quests();
-      bag.quests++; save(); earn(pay); this.g.sendWho();
+      bag.quests++; Q.won?.(this, q); save(); earn(pay); this.g.sendWho();
       A.play('win'); big('Wygrana!', `+${pay} monet`, 2, '#5fd08a');
       for (const p of this.pl) this.g.parts.confetti(p.x, (p.y || 0) + 2, p.z, 22, 4);
       this.coins?.burst(this.my.x, (this.my.y || 0) + 1.6, this.my.z, 10, 0);

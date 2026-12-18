@@ -177,7 +177,7 @@ export class Visit extends RoomScene {
     this.ouchNpc(this.res, by, OUCH_RES[this.kind]);
     this.resT = this.t + 1.3;
   }
-  rq_go() { if (!this.gone) { this.gone = true; this.g.goto('town', { map: this.args.home || 'miasto', at: this.args.at }, true); } }
+  rq_go(_, by = 0) { if (!this.gone && !this.reading) { this.gone = true; this.g.goto('town', { map: this.args.home || 'miasto', at: this.args.at, by, veh: this.args.veh }, true); } }
 
   // ------------------------------------------------------------ host: jamnik i gwiazda
   host(dt) {
@@ -250,7 +250,7 @@ export class Visit extends RoomScene {
       else if (n(d, 1.15)) c = { icon: 'paw', label: 'Pogłaszcz', fn: () => this.ask('pet', {}) };
       else if (n(r, 1.5)) c = { icon: 'talk', label: 'Pogadaj', fn: () => this.ask('talk', {}) };
       else if (this.cookN > 0 && n(this.cook, 1.25)) c = { icon: 'cookie', label: 'Ciastko', fn: () => this.ask('cookie', {}) };
-      else if (this.dist(p, this.in.x + 0.25, this.in.z) < 0.95) c = { icon: 'door', label: 'Wyjdź', fn: () => this.propose({ k: 'out' }, 'Wracamy do miasteczka?') };
+      else if (this.dist(p, this.in.x + 0.25, this.in.z) < 0.95) c = { icon: 'door', label: 'Wyjdź', fn: () => this.pass({ k: 'out' }) };
     }
     this.ctx = c;
     this.act.show(!!c);

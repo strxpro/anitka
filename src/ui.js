@@ -51,6 +51,12 @@ export const ICON = {
   swap: svg('<path d="M5 11h20l-5-5M27 21H7l5 5" stroke-width="3.400"/>'),
   flag: svg('<path d="M7 28V5M7 6h17l-4 5 4 5H7"/>'),
   jump: svg('<path d="M7 17l9-9 9 9M7 27l9-9 9 9" stroke-width="4.400"/>'),
+  pizza: svg('<path d="M4 9c8-4 16-4 24 0L16 28z"/><g fill="currentColor" stroke="none"><circle cx="12.500" cy="12.500" r="1.900"/><circle cx="19.500" cy="13" r="1.900"/><circle cx="16" cy="19" r="1.900"/></g>'),
+  gas: svg('<path d="M16 5v22M9 12l7-7 7 7M9 20l7 7 7-7" stroke-width="3.600"/>'),
+  steer: svg('<circle cx="16" cy="16" r="11.500"/><circle cx="16" cy="16" r="3" fill="currentColor" stroke="none"/><path d="M5 14h8M19 14h8M16 19v8"/>'),
+  fish: svg('<path d="M3 16c4-6 10-8 16-5 2 1 4 3 5 5-1 2-3 4-5 5-6 3-12 1-16-5z"/><path d="M24 16l5-4.500v9z" fill="currentColor"/><circle cx="10" cy="14.500" r="1.500" fill="currentColor" stroke="none"/>'),
+  cone: svg('<path d="M9 15.500h14L16 30z"/><path d="M12.200 21.500l6.300-6M19.800 21.500l-6.300-6" stroke-width="1.600"/><path d="M8.500 15.500a7.500 7.500 0 0 1 15 0z" fill="currentColor" stroke="none"/><circle cx="16" cy="5.200" r="3" fill="currentColor" stroke="none"/>'),
+  wrench: svg('<path d="M20 4a6 6 0 0 0-5.600 8.200L5 21.600l5.400 5.400 9.400-9.400A6 6 0 0 0 28 12l-4.200 2.800-2.600-2.600L24 8a6 6 0 0 0-4-4z"/>'),
   coin: svg('<circle cx="16" cy="16" r="11.500"/><path d="M16 9.500v13M12.500 12.500h5.500a2 2 0 0 1 0 4h-4a2 2 0 0 0 0 4h6"/>'),
   star: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.500l4.200 8.700 9.500 1.300-6.900 6.600 1.700 9.500L16 24l-8.500 4.600 1.700-9.500-6.900-6.600 9.500-1.300z" fill="#ffc94d"/></svg>',
   star0: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.500l4.200 8.700 9.500 1.300-6.900 6.600 1.700 9.500L16 24l-8.500 4.600 1.700-9.500-6.900-6.600 9.500-1.300z" fill="#141a38"/></svg>',
@@ -126,6 +132,13 @@ export function big(text, small, t = 1.5, color) {
   const n = el('div.big', { style: color ? `color:${color}` : '' }, text, small ? el('small', null, small) : null);
   add(n);
   setTimeout(() => { n.style.transition = 'opacity .25s'; n.style.opacity = 0; setTimeout(() => n.remove(), 280); }, t * 1000);
+  return n;
+}
+/** mala wiadomosc na dole ekranu, ktora niczego nie zaslania */
+export function toast(text, t = 1.8) {
+  const n = el('div.toast', { role: 'status' }, text);
+  add(n);
+  setTimeout(() => n.remove(), t * 1000);
   return n;
 }
 

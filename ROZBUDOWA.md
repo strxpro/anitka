@@ -1,6 +1,6 @@
 # Rozbudowa: co jest w grze
 
-Stan na 18.12.2026. Wszystko poniżej jest w kodzie i przeszło testy na dwóch udawanych telefonach (`tools/t12`, `t17`, `t20`–`t23`). Na prawdziwych iPhone'ach sprawdza się to po `npm run build` i `npm start`.
+Stan na 18.12.2026. Wszystko poniżej jest w kodzie i przeszło testy na dwóch udawanych telefonach (`tools/t12`, `t17`, `t20`–`t29`). Na prawdziwych iPhone'ach sprawdza się to po `npm run build` i `npm start`.
 
 ## Poprawione błędy
 - Strzałka wstecz pyta, zamiast wyrzucać; do pokoju da się wrócić z ekranu startowego.
@@ -17,8 +17,21 @@ Stan na 18.12.2026. Wszystko poniżej jest w kodzie i przeszło testy na dwóch 
 - Uderzenie laską mieszkańca albo drugiej osoby: „Ała!” i podskok.
 - Skuter albo sanki dla dwojga, staw z lodem, mieszkańcy z tekstami.
 
+## Riwiera (`src/scenes/coast.js`)
+Osobna scena, która dziedziczy po miasteczku: trzy ulice jedna nad drugą (Lungomare, Via Roma, Via dei Limoni), 31 adresów z tabliczkami, molo z latarnią, gaj cytrynowy i punkt widokowy.
+- Skuter we dwoje: z przodu tylko gaz i hamulec, z tyłu tylko kierownica; tabliczka na ekranie pokazuje, kto co robi, a przycisk zamienia miejsca (dopiero po zatrzymaniu). W pojedynkę kieruje się normalnie. Gdy kierowca zsiądzie, pasażer przejmuje kierownicę. Po wyjściu z budynku skuter stoi tam, gdzie został.
+- Pizza pod adresy (poziomy coraz dalej i szybciej, napiwek „we dwoje”), wyścig po trzech ulicach, cytryny w gaju, skarb na plaży, wspólne zdjęcie, pit stop przy bolidzie (cztery koła po trzy ruchy, rekord czasu, Charles ocenia).
+- Charles na punkcie widokowym: zauważa Anitkę, podbiega, mówi coś miłego i wręcza list ze znacznikiem `@charles`; potem wspólne zdjęcie do albumu (druga osoba też, jeśli stoi obok). List otwiera się tylko na jej telefonie.
+- Wędka na molo i na platformie latarni: „Zatnij!”, gdy spławik zanurkuje. Ryby dają monety, we dwoje częściej biorą rzadkie sztuki, a trzeci połów Anitki to butelka z listem (jeden taki list na wizytę).
+- Wózek z lodami na deptaku: stojąc obok siebie, dostaje się „lody na pół” i monety.
+- Widoki: zachód słońca, obłoki, snop światła z latarni, mewy, delfiny w zatoce (gospodarz losuje skok, widać go na obu telefonach), pranie nad uliczkami, parasole na plaży, pinie na zboczach.
+- Plan miasteczka jest prostokątny (morze na dole) i ma pinezki do lodów i łowiska.
+
+## Mapka krain
+Wyspy w kolorach krain połączone morskim szlakiem, róża wiatrów, kłódka z licznikiem wygranych nad zamkniętą krainą. Układ osobny dla telefonu trzymanego pionowo i poziomo (`LAND`, `ROAD`, `ROAD_L` w `town.js`, `.wmap`, `.isle`, `.land` w `style.css`).
+
 ## Mini gry (`src/questy.js`)
-kurier (parząca paczka z rąk do rąk), jamnik (łapanie w kleszcze), kula (pchanie razem), światła (dwie płyty naraz), bałwany (fale złych bałwanów), wyścig (skuter, oboje na pokładzie), zdjęcie (wspólna emotka i zdjęcie do albumu), skarb (jedno widzi X, drugie kopie).
+kurier (parząca paczka z rąk do rąk), jamnik (łapanie w kleszcze), kula (pchanie razem), światła (dwie płyty naraz), bałwany (fale złych bałwanów), wyścig (skuter, oboje na pokładzie), zdjęcie (wspólna emotka i zdjęcie do albumu), skarb (jedno widzi X, drugie kopie). Tylko na Riwierze: pizza, cytryny, pit stop.
 
 ## Sklep Mikołaja (`src/scenes/shop.js`, `src/sklep.js`, `src/podglad.js`)
 Osobny budynek z półkami. Podejście do półki otwiera kartę z podglądem 3D: „Przymierz” nic nie kosztuje, płaci się dopiero przyciskiem „Kup”. Są stroje, czapki i dodatki, laski, ozdoby sań oraz ulepszenia (buty, rękawice, magnes, nitro...).
@@ -51,6 +64,9 @@ Obroty budynków tylko co 90 stopni, więc kolizje to prostokąty plus koła (dr
 ## Testy (`tools`, potrzebny działający `npm run dev`)
 - `t12` cała noc we dwoje, `t17` wsiadanie do sań, `t22` listy, `t23` zmiana w fabryce
 - `t20 [mapa] [poziomo]` miasteczko solo, `t21` miasteczko we dwoje, `mapa [mapa] [poziomo] [wygrane]` zrzuty mapek
+- `t24` list jako obrazek i kolekcja w pauzie
+- Riwiera: `t25` solo (skuter, pizza, cytryny, wyścig, skarb, zdjęcie, Charles), `t26` we dwoje (podział sterowania, zamiana miejsc, Charles, drzwi), `t27` dojazd pod każdy adres, `t28` lody, wędka i pit stop solo, `t29` to samo we dwoje, `t30` zrzuty mapki krain, `t31` obłoki i delfiny
+- `look <mapa> "x,y,z,lx,ly,lz"` zrzut krainy z dowolnego miejsca
 - `t16`, `t18`, `t19` opisują starszy przebieg (pauza przy liście, sklep jako okno) i są zastąpione przez `t22`, `t20`, `t21`
 
 ## Zostało

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig } from 'vite';
 import { attachRelay } from './server/relay.mjs';
 
@@ -13,7 +14,7 @@ export default defineConfig({
   build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
   plugins: [
     // zmiana w list.txt uruchamia serwer od nowa, zeby gra miala swieza tresc listow
-    { name: 'pokoje', configureServer(s) { attachRelay(s.httpServer); s.watcher.add('list.txt'); s.watcher.on('change', (f) => { if (f.replace(/\\/g, '/').endsWith('/list.txt')) s.restart(); }); } },
+    { name: 'pokoje', configureServer(s) { attachRelay(s.httpServer); const f = path.resolve('list.txt'), fn = () => s.restart(); fs.watchFile(f, { interval: 800 }, fn); s.httpServer?.once('close', () => fs.unwatchFile(f, fn)); } },
     // obrazek w podgladzie linku musi miec pelny adres
     { name: 'podglad', transformIndexHtml: (h) => h.replace('content="/icon-512.png"', `content="${process.env.RENDER_EXTERNAL_URL || ''}/icon-512.png"`) },
   ],

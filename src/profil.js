@@ -2,7 +2,7 @@
 import * as A from './audio.js';
 
 const KEY = 'sm_sakiewka';
-const DEF = { c: 40, own: {}, eq: { h: null, b: null, w: 'w_laska', s: 'roz' }, up: {}, toys: {}, night: 1, shift: 1, quests: 0, zdj: [], best: {} };
+const DEF = { c: 40, own: {}, eq: { h: null, b: null, w: 'w_laska', s: 'roz' }, up: {}, toys: {}, night: 1, shift: 1, quests: 0, zdj: [], best: {}, pizza: 1 };
 export const bag = (() => { try { const d = JSON.parse(localStorage.getItem(KEY)) || {}; return { ...structuredClone(DEF), ...d, eq: { ...DEF.eq, ...d.eq } }; } catch { return structuredClone(DEF); } })();
 let late = 0;
 export function save() {
@@ -34,7 +34,7 @@ export const UP = {
 };
 export const upLvl = (k) => bag.up[k] || 0;
 
-export const profile = () => ({ wear: { h: bag.eq.h, b: bag.eq.b, w: bag.eq.w }, sl: bag.eq.s, up: { ...bag.up }, night: bag.night, shift: bag.shift, quests: bag.quests });
+export const profile = () => ({ wear: { h: bag.eq.h, b: bag.eq.b, w: bag.eq.w }, sl: bag.eq.s, up: { ...bag.up }, night: bag.night, shift: bag.shift, quests: bag.quests, pizza: bag.pizza });
 
 // ---------------------------------------------------------------- zakupy
 export function pay(price) {

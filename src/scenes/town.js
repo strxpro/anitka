@@ -19,24 +19,42 @@ import { questMixin, QUESTS } from '../questy.js';
 
 const PI = Math.PI, S = 1.7, Z0 = { x: 0, y: 0, m: 0 };
 /** co wisi nad stanowiskiem mini gry i jakim kolorem swieci kolo */
-const STN = { kurier: ['gift2', 0xff6fa8], jamnik: ['bone', 0xffc94d], kula: ['snowman', 0x8fd3f0], swiatla: ['krysztal', 0xffe08a], balwany: ['zly', 0xff8095], wyscig: ['tyres', 0x5fd08a], zdjecie: ['star', 0xff9dc4], skarb: ['skrzynia', 0xffb35c] };
+const STN = { kurier: ['gift2', 0xff6fa8], jamnik: ['bone', 0xffc94d], kula: ['snowman', 0x8fd3f0], swiatla: ['krysztal', 0xffe08a], balwany: ['zly', 0xff8095], wyscig: ['tyres', 0x5fd08a], zdjecie: ['star', 0xff9dc4], skarb: ['skrzynia', 0xffb35c], pizza: ['pizza', 0xff8a4a], cytryny: [null, 0xffe14d], pitstop: ['bolid', 0xd5263a] };
 const LAND = {
-  miasto: ['<path d="M16 3l6 8h-3l6 8h-4l6 8H5l6-8H7l6-8h-3z" fill="currentColor" stroke="none"/>', [25, 76], [13, 62]],
-  toskania: ['<path d="M11 29V12c0-5 2.500-9 2.500-9S16 7 16 12v17z" fill="currentColor" stroke="none"/><circle cx="23.500" cy="9" r="4.500" fill="currentColor" stroke="none"/><path d="M4 29h24"/>', [74, 67], [38, 40]],
-  cukier: ['<circle cx="16" cy="11.500" r="8.500"/><path d="M16 11.500c0-3 4-3 4 0 0 5-8 5-8 0 0-6 9-7 11-2M16 20v10"/>', [27, 31], [62, 62]],
-  lod: ['<path d="M16 3l8 10-8 16-8-16z"/><path d="M8 13h16M16 3l-3 10 3 16 3-16z"/>', [75, 22], [87, 40]],
+  miasto: ['<path d="M16 3l6 8h-3l6 8h-4l6 8H5l6-8H7l6-8h-3z" fill="currentColor" stroke="none"/>', [27, 83], [15, 68]],
+  riwiera: ['<circle cx="16" cy="10.500" r="5.500" fill="currentColor" stroke="none"/><path d="M3 21c3-3 6-3 9 0s6 3 9 0 6-3 8-1M3 27.500c3-3 6-3 9 0s6 3 9 0 6-3 8-1"/>', [73, 66.25], [32.5, 30]],
+  toskania: ['<path d="M11 29V12c0-5 2.500-9 2.500-9S16 7 16 12v17z" fill="currentColor" stroke="none"/><circle cx="23.500" cy="9" r="4.500" fill="currentColor" stroke="none"/><path d="M4 29h24"/>', [27, 49.5], [50, 68]],
+  cukier: ['<circle cx="16" cy="11.500" r="8.500"/><path d="M16 11.500c0-3 4-3 4 0 0 5-8 5-8 0 0-6 9-7 11-2M16 20v10"/>', [73, 32.75], [67.5, 30]],
+  lod: ['<path d="M16 3l8 10-8 16-8-16z"/><path d="M8 13h16M16 3l-3 10 3 16 3-16z"/>', [27, 16], [85, 68]],
 };
+/** rysunki na wyspach mapki: [ksztalt, x, y, szerokosc] w procentach wyspy */
+const GL = {
+  pine: '<path d="M12 2l5 7h-3l5 7h-5v6h-4v-6H5l5-7H7z"/>', house: '<path d="M2 12l10-9 10 9h-3v9H5v-9z"/>', flake: '<path d="M12 2v20M3.300 7l17.400 10M3.300 17l17.400-10" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>',
+  boat: '<path d="M13 2l7 13h-7zM11 6v9H5zM2 17h20l-3 5H5z"/>', light: '<path d="M12 1l4 3.500H8zM9 5.500h6V9H9zM9.500 10h5L17 23H7z"/>', cypress: '<path d="M12 1c3 4 4 9 4 13s-2 6-4 6-4-2-4-6 1-9 4-13zM11 19h2v4h-2z"/>',
+  tower: '<path d="M7 3h2.500v2h1.500V3h2v2h1.500V3H17v6h-1v13H8V9H7z"/>', sun: '<circle cx="12" cy="12" r="4.500"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4M4.200 4.200l2.800 2.800M17 17l2.800 2.800M4.200 19.800L7 17M17 7l2.800-2.800" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/>',
+  lolly: '<circle cx="12" cy="8" r="6.500"/><path d="M11 14h2v9h-2z"/>', cane: '<path d="M9 22V8.500a4.500 4.500 0 0 1 9 0V11" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round"/>', heart: '<path d="M12 21C5 15 2.500 12 2.500 8.300A4.800 4.800 0 0 1 12 6.200a4.800 4.800 0 0 1 9.500 2.100C21.500 12 19 15 12 21z"/>',
+  gem: '<path d="M12 2l7 9-7 11-7-11z"/>', igloo: '<path d="M2 20a10 10 0 0 1 20 0h-7v-3.500a3 3 0 0 0-6 0V20z"/>', wave: '<path d="M2 9c3-4 6-4 9 0s6 4 9 0M4 17c3-4 6-4 9 0s6 4 9 0" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/>',
+};
+const ISLE = {
+  miasto: [['pine', 4, 40, 17], ['pine', 15, 62, 13], ['house', 95, 46, 16], ['flake', 84, 12, 12]],
+  riwiera: [['light', 96, 38, 15], ['boat', 3, 54, 17], ['wave', 88, 92, 16], ['cypress', 14, 14, 12]],
+  toskania: [['cypress', 5, 42, 13], ['cypress', 14, 58, 11], ['tower', 95, 44, 15], ['sun', 86, 8, 15]],
+  cukier: [['lolly', 5, 42, 15], ['cane', 95, 46, 15], ['heart', 14, 12, 12], ['heart', 86, 90, 10]],
+  lod: [['gem', 5, 44, 14], ['igloo', 95, 50, 18], ['flake', 16, 12, 13], ['flake', 88, 12, 10]],
+};
+const ROSE = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13" fill="none" stroke="currentColor" stroke-width="1.200" opacity=".55"/><path d="M20 3l3.500 13.500L37 20l-13.500 3.500L20 37l-3.500-13.500L3 20l13.500-3.500z" fill="currentColor" opacity=".5"/><path d="M20 3l3.500 13.500L20 20z" fill="#ff6fa8"/><circle cx="20" cy="20" r="2" fill="#fff1e3"/></svg>';
+const SEAW = [[6, 12], [46, 12], [58, 44], [20, 92], [72, 90], [92, 36], [4, 34], [38, 50]].map(([x, y]) => `<path d="M${x} ${y}c1.500-1.800 3-1.800 4.500 0s3 1.800 4.500 0" fill="none" stroke="rgba(160,205,240,.3)" stroke-width=".8" stroke-linecap="round"/>`).join('');
 /** droga miedzy krainami na mapce: esy-floresy od miasteczka w gore (telefon pionowo) albo w bok (poziomo) */
-const ROAD = 'M 25 76 Q 50 92 74 67 C 96 44 4 56 27 31 Q 50 6 75 22', ROAD_L = 'M 13 62 C 20 22 30 22 38 40 S 54 86 62 62 S 78 14 87 40';
+const ROAD = 'M 27 83 C 55 92 78 81 73 66.25 S 22 65 27 49.5 S 78 48 73 32.75 S 22 31.5 27 16', ROAD_L = 'M 15 68 C 16 40 27 28 32.5 30 S 44.5 70 50 68 S 62 32 67.5 30 S 80 66 85 68';
 const road = (d, cls) => `<g class="${cls}"><path d="${d}" fill="none" stroke="rgba(20,26,56,.55)" stroke-width="5" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fff1e3" stroke-width="1.400" stroke-dasharray="0.200 3.400" stroke-linecap="round"/></g>`;
 const OUCH_FOLK = ['Ała! A to za co?!', 'Ej, ja tu tylko stoję!', 'Ajć! Moja czapka!', 'No wiecie co!', 'Auć! Powiem Mikołajowi!', 'Ałaaa! To nie ja jestem skrzynką!', 'Oj! Laska nie służy do tego!'];
 const OUCH_ELF = ['Ała! Tak się nie prosi o zadanie!', 'Auć! Odejmę wam monetę! Żartuję.', 'Ej! Elfy też mają uczucia!', 'Ajć! Mini gry są w kołach, nie we mnie!'];
 /** bryly budynkow w jednostkach modelu: w x d sciany, dx = drzwi, f = przod, R = kopiec sniegu, h = wysokosc, ex = dobudowka, r = walec */
-const BLD = {
+export const BLD = {
   sklep: { w: 3.8, d: 2.6, dx: 1.05, R: 3.5, h: 3.4 }, fabryka_dom: { w: 4.6, d: 3, dx: 0, R: 4.1, h: 5.1 }, garaz: { w: 4.4, d: 3, dx: 0.1, R: 4, h: 3.4 },
   piernik: { w: 3.2, d: 2.6, dx: 0.75, R: 3.4, h: 4.3 }, muzeum: { w: 4.2, d: 3, dx: 1.25, R: 3.9, h: 4 }, oranzeria: { w: 4.2, d: 2.9, dx: 1, R: 3.8, h: 3.4 }, pizzeria: { w: 3.4, d: 2.7, dx: 0.85, R: 3.5, h: 4 },
   houseA: { w: 3.2, d: 2.6, dx: 0.75, R: 3.2, h: 4.3 }, houseB: { w: 3, d: 2.8, dx: 0.75, R: 3.5, h: 5.2, ex: [2, -0.25, 1.4, 2.2] }, houseC: { w: 3, d: 2.7, dx: 0.75, R: 3.5, h: 4.9, ex: [1.95, -0.3, 1.1, 1.7] },
-  wiatrak: { r: 1.3, dx: -0.25, f: 1.27, R: 2.4, h: 4.7 }, wieza: { r: 1.35, R: 2.2, h: 7.8, s: 1.5 }, igloo: { r: 1.7, f: 2.1, tun: 2.1, R: 2.7, h: 1.9, s: 1.9 },
+  wiatrak: { r: 1.3, dx: -0.25, f: 1.27, R: 2.4, h: 4.7 }, wieza: { r: 1.35, R: 2.2, h: 7.8, s: 1.5 }, igloo: { r: 1.7, f: 2.1, tun: 2.1, R: 2.7, h: 1.9, s: 1.9 }, church: { w: 4.4, d: 5.6, R: 4.6, h: 8.5, s: 1.35 },
   stragan1: { w: 2.2, d: 1, f: 0.6, s: 1.4, h: 2.4 }, stragan2: { w: 2.2, d: 1, f: 0.6, s: 1.4, h: 2.4 }, sanie: { w: 1.5, d: 3.1, s: 1, h: 1.5, side: 1 }, brama: { posts: 2.6, f: 0.2, s: 1.5 },
 };
 const VEH = { skuter: { s: 2.6, y: 0.58, dz: [-0.13, -0.7], v: 8.2, turn: 2.9, acc: 2.6 }, sanki: { s: 1.7, y: 0.2, dz: [0.35, -0.55], v: 9, turn: 2.1, acc: 2 } };
@@ -46,6 +64,8 @@ export const MAPS = {
     b: [['fabryka_dom', -10, -23, 0, 'factory'], ['garaz', 10, -23, 0, 'night'], ['sklep', -24, -8, 1, 'shop'], ['houseC', -24, 8.5, 1, 'visit', 'dom3'], ['houseA', 24, -8, -1, 'visit', 'dom1'], ['houseB', 24, 8.5, -1, 'visit', 'dom2']],
     folk: [[-3.5, -16.5, 0.2], [16.5, 1, -1.6], [14.8, -17.6, -0.5], [-18, -3.5, 1.4]], giver: [4.8, 4.4, -0.8],
     deco: [['lawka', 5.6, -4.6, -0.9, 1.3, 0.8], ['lawka', -5.6, -4.6, 0.9, 1.3, 0.8], ['znak', 3.4, 27, 2.6, 1.2, 0.4], ['stragan1', 10, 12.5, -2.4, 1.3, 1.4], ['ognisko', -7.2, 12.2, 0, 1.3, 0.8, 0xff9a4a], ['skrzynka', -19.4, 10.6, 1.6, 1.2, 0.3], ['skrzynka', 19.6, -4.2, -1.6, 1.2, 0.3], ['sanki', 14, 14, 0.7, 1.4, 0.9]] },
+  // wybrzeze ma wlasna scene (coast.js): ulice na zboczu zamiast okraglego placu
+  riwiera: { name: 'Riwiera', txt: 'Włoskie wybrzeże: pizza na skuterze, molo z latarnią i ktoś sławny na punkcie widokowym.', biome: 'riwiera', need: 0, R: 60, seed: 71, coast: true },
   toskania: { name: 'Toskania', txt: 'Pizzeria, muzeum bolidów i oranżeria pełna goździków.', biome: 'toskania', need: 2, R: 33, seed: 23, hub: ['fontanna', 1.4, 2.9, 3], veh: ['skuter', -6, 7, 2.4],
     b: [['pizzeria', -10, -23, 0, 'pizza'], ['muzeum', 10, -23, 0, 'visit', 'dom5'], ['oranzeria', -24, 8.5, 1, 'visit', 'dom6'], ['houseB', 24, 8.5, -1, 'visit', 'dom2'], ['stragan1', -22, -8, 1, 'shop'], ['sanie', 10, 22, 1, 'night'], ['wieza', 23, -9, 0]],
     folk: [[-19, 13, 1.2], [-4.5, -17, 0.3], [6, -6, -2.2], [15.5, -17.6, -0.6]], giver: [4.8, 4.4, -0.8],
@@ -59,7 +79,7 @@ export const MAPS = {
     folk: [[-4.5, -15.5, 0.3], [17, -3, -1.6], [5, -15, -0.3], [15, 13, -2.4]], giver: [4.8, 4.4, -0.8],
     deco: [['pingwin', -6, 4.2, 2.2, 1.3, 0.4], ['pingwin', -4.6, 5.6, 2.6, 1.1, 0.4], ['pingwin', -1.4, 15, -1.6, 1.3, 0.4], ['pingwin', -8, 25.2, 3, 1.2, 0.4], ['pingwin', -24.6, 10, 1.4, 1.3, 0.4], ['znak', 3.4, 28, 2.6, 1.2, 0.4], ['ognisko', 9, -6, 0, 1.3, 0.8, 0xff9a4a]] },
 };
-const DOOR = { shop: ['shop', 'Sklep', 'Sklep'], gate: ['map', 'Krainy', 'Inne krainy'], night: ['flag', 'Misja', 'Nocna misja'], factory: ['lever', 'Fabryka', 'Fabryka zabawek'], visit: ['door', 'Wejdź'], pizza: ['cookie', 'Pizza', 'Pizzeria'] };
+export const DOOR = { shop: ['shop', 'Sklep', 'Sklep'], gate: ['map', 'Krainy', 'Inne krainy'], night: ['flag', 'Misja', 'Nocna misja'], factory: ['lever', 'Fabryka', 'Fabryka zabawek'], visit: ['door', 'Wejdź'], pizza: ['cookie', 'Pizza', 'Pizzeria'] };
 const FOLK_SAY = {
   piekarz: ['Panettone prosto z pieca. Prawie nieprzypalone!', 'Sekret ciasta? Dużo masła i zero pośpiechu.', 'Jamnik znowu ukradł mi bagietkę.', 'Dla was zawsze największy kawałek.'],
   mechanik: ['Opony zmieniam w 1,8 sekundy. W saniach też.', 'Skuter chodzi jak marzenie. Tylko nie w zaspy!', 'Charles pytał o wasze czasy okrążeń.', 'Dokręciłem wszystko. No, prawie wszystko.'],
@@ -68,6 +88,10 @@ const FOLK_SAY = {
   urwis: ['Ścigamy się do bramy? Ja liczę!', 'Widziałem bałwana, który mrugał.', 'Też chcę taką laskę!', 'Jak dorosnę, będę kierowcą sań.'],
   mala: ['Macie piękne czapki!', 'Mój jamnik umie dać głos. I łapę.', 'Zrobicie sobie zdjęcie? Proszę!', 'Wy to się chyba bardzo lubicie.'],
   polarnik: ['Minus trzydzieści. Czyli ciepło.', 'Pingwiny pilnują lodu, a ja pingwinów.', 'Na lodzie hamuje się wcześniej. Dużo wcześniej.', 'Zorza dziś jak na zamówienie.'],
+  rybak: ['Morze dziś spokojne jak jamnik po obiedzie.', 'Latarnia świeci nawet w Wigilię. Ktoś musi.', 'Złowiłem buta. Lewego. Szukam prawego.', 'Z molo widać całe miasteczko. Najładniej o zachodzie.'],
+  signora: ['Pizza najlepsza prosto z pieca. Jedźcie szybko!', 'Na Via Roma mieszka się najpiękniej, mówię wam.', 'Cytryny z naszego gaju są słodsze od pomarańczy.', 'Ale z was ładna para. Jak z pocztówki!'],
+  bambina: ['Widziałam Charlesa! Naprawdę! Na górze, przy bolidzie!', 'Też chcę jeździć skuterem!', 'Lody cytrynowe są najlepsze. Nawet zimą.', 'Zrobicie sobie zdjęcie na molo?'],
+  turysta: ['Przepraszam, którędy do pizzerii?', 'Tu jest piękniej niż w przewodniku.', 'Zdjęcie z Charlesem to moje marzenie.', 'Te schody mnie wykończą. Ale warto!'],
 };
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
@@ -100,25 +124,102 @@ export class Town extends RoomScene {
   static title(g, a) { return (MAPS[a.map] || MAPS.miasto).name; }
   static sub() { return 'Otwarty świat'; }
 
-  async load(onP) {
-    const g = this.g, a = this.args, M = (this.M = MAPS[a.map] || MAPS.miasto), B = (this.B = biomeOf(M.biome)), sc = this.scene, R = (this.R = M.R), rnd = rng(M.seed);
-    onP(0.2);
+  /** wspolny poczatek miasteczka i wybrzeza: postacie, zadania i puste listy kolizji */
+  base(M) {
+    const B = (this.B = biomeOf(M.biome));
+    this.M = M;
     this.makeHeroes();
     this.initQuests();
-    this.bounds = [-R, -R, R, R];
-    this.circ = []; this.walls = []; this.mounds = []; this.doors = [];
+    this.circ = []; this.walls = []; this.mounds = []; this.doors = []; this.folkN = []; this.stations = [];
     this.snowy = B.snowy; this.dust = B.dust;
     this.run = 3.7;
     this.tv = new V3(); this.tv2 = new V3();
-
-    // niebo i swiatlo krainy
+    return B;
+  }
+  /** niebo i swiatlo krainy */
+  env(near = 34, far = 125) {
+    const B = this.B, sc = this.scene;
     this.sky = skyDome(B.sky);
-    const hemi = new THREE.HemisphereLight(...B.hemi), sun = new THREE.DirectionalLight(...B.sun), back = new THREE.DirectionalLight(...B.back);
+    const hemi = new THREE.HemisphereLight(...B.hemi), sun = (this.sun = new THREE.DirectionalLight(...B.sun)), back = new THREE.DirectionalLight(...B.back);
     sun.position.set(5, 9, 6); back.position.set(-6, 4, -7);
     sc.add(this.sky, hemi, sun, back);
-    sc.fog = new THREE.Fog(B.fog, 34, 125);
+    sc.fog = new THREE.Fog(B.fog, near, far);
     this.snow = new Snow(B.snow.n, [34, 16, 34], { size: B.snow.size, speed: B.snow.speed, color: B.snow.color, opacity: B.snow.a });
     sc.add(this.snow.points);
+  }
+  /** mieszkaniec: stoi, odwraca sie do was i gada */
+  addFolk(kind, x, z, r, o) {
+    const n = new Npc(kind), y = this.groundY(x, z), f = { n, x, z, y, r, r0: r, kind, i: (Math.random() * 4) | 0, ...o };
+    n.group.position.set(x, y, z); n.group.rotation.y = r; n.play(this.folkN.length % 2 ? 'idle' : 'look');
+    this.scene.add(n.group); this.circ.push([x, z, 0.42]);
+    this.folkN.push(f);
+    return f;
+  }
+  /** elf od mini gier */
+  addGiver(x, z, r) {
+    const n = new Npc('elf', 'red'), y = this.groundY(x, z);
+    n.group.position.set(x, y, z); n.group.rotation.y = r; n.play('idle');
+    this.scene.add(n.group); this.circ.push([x, z, 0.4]);
+    this.giver = { n, x, z, y, r, r0: r };
+  }
+  /** skuter albo sanki */
+  addVeh(kind, x, z, r) {
+    const K = VEH[kind], g = new THREE.Group(), tilt = new THREE.Group(), m = prop(kind), sh = blob(1);
+    m.scale.setScalar(K.s); sh.scale.set(1.5, 1, 2.7);
+    tilt.add(m); g.add(tilt, sh); this.scene.add(g);
+    // po wyjsciu z budynku pojazd stoi tam, gdzie zostal zaparkowany
+    const [px, pz, pr] = this.args.veh || [x, z, r];
+    this.veh = { kind, K, g, tilt, x: px, z: pz, r: pr, v: 0, drv: -1, pas: -1, home: [x, z, r] };
+  }
+  /** start: przy drzwiach, z ktorych wracacie, albo w podanym miejscu */
+  spawn(x, z, r = PI) {
+    const at = this.doors.find((d) => d.i === this.args.at);
+    this.pl.forEach((p, i) => {
+      const o = this.pl.length > 1 ? (i ? 0.65 : -0.65) : 0;
+      if (at) { const c = Math.cos(at.r), s = Math.sin(at.r); this.put(i, at.x + o * c + 1.3 * s, at.z - o * s + 1.3 * c, at.r); } else this.put(i, x - o * 1.2 * Math.cos(r), z + o * 1.2 * Math.sin(r), r);
+      p.y = this.groundY(p.x, p.z);
+    });
+    this.yawU = this.yaw = (at ? at.r : r) + PI;
+  }
+  /** slup swiatla nad kolem mini gry: widac go z daleka */
+  beams() {
+    const bc = document.createElement('canvas'), bx = bc.getContext('2d');
+    bc.width = 4; bc.height = 64;
+    const bg = bx.createLinearGradient(0, 0, 0, 64);
+    bg.addColorStop(0, '#000'); bg.addColorStop(0.55, '#555'); bg.addColorStop(1, '#fff');
+    bx.fillStyle = bg; bx.fillRect(0, 0, 4, 64);
+    this.beamTex = new THREE.CanvasTexture(bc);
+    this.beamG = new THREE.CylinderGeometry(1.05, 1.28, 4.2, 28, 1, true);
+    this.stnGlow = [];
+  }
+  /** stanowisko mini gry: swiecace kolo, nad nim wirujacy znak gry */
+  addStation(k, x, z) {
+    const [name, color] = STN[k], y = this.groundY(x, z), grp = new THREE.Group(), ring = marker(1.35, color), spin = new THREE.Group();
+    let it;
+    if (name) {
+      const gb = geo(name);
+      it = prop(name, name === 'zly' ? this.B.mat : undefined);
+      if (!gb.boundingBox) gb.computeBoundingBox();
+      const bb = gb.boundingBox, sz = 0.95 / Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);
+      it.scale.setScalar(sz); it.position.y = -((bb.max.y + bb.min.y) / 2) * sz;
+    } else { it = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 1), new THREE.MeshLambertMaterial({ color, flatShading: true })); it.scale.set(0.86, 1.12, 0.86); it.userData.own = true; }
+    spin.add(it); spin.position.y = 2.05;
+    ring.arrow.visible = false;
+    const beam = new THREE.Mesh(this.beamG, new THREE.MeshBasicMaterial({ color, alphaMap: this.beamTex, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
+    beam.position.y = 2.1; beam.renderOrder = 3;
+    grp.add(ring, spin, beam); grp.position.set(x, y, z);
+    this.scene.add(grp);
+    this.stnGlow.push([x, y + 2.05, z, color]);
+    this.stations.push({ k, x, z, y, grp, ring, spin, beam, color });
+  }
+  /** ktore mini gry maja tu swoje kola */
+  questKeys() { return Object.keys(QUESTS).filter((k) => !QUESTS[k].where); }
+
+  async load(onP) {
+    const a = this.args, M = MAPS[a.map] || MAPS.miasto, B = this.base(M), sc = this.scene, R = (this.R = M.R), rnd = rng(M.seed);
+    onP(0.2);
+    this.bounds = [-R, -R, R, R];
+    this.env();
 
     // budynki, brama i srodek placu
     M.b.forEach(([m, x, z, q, k, arg], i) => this.build(i, m, x, z, (q * PI) / 2, k, arg));
@@ -163,43 +264,19 @@ export class Town extends RoomScene {
     onP(0.6);
 
     // mieszkancy i elf od zadan
-    this.folkN = M.folk.map(([x, z, r], i) => {
-      const kind = B.folk[i % B.folk.length], n = new Npc(kind);
-      n.group.position.set(x, this.groundY(x, z), z); n.group.rotation.y = r; n.play(i % 2 ? 'idle' : 'look');
-      sc.add(n.group); this.circ.push([x, z, 0.42]);
-      return { n, x, z, r, r0: r, kind, i: (rnd() * 4) | 0 };
-    });
-    const [gx, gz, gr] = M.giver, ge = new Npc('elf', 'red');
-    ge.group.position.set(gx, 0, gz); ge.group.rotation.y = gr; ge.play('idle');
-    sc.add(ge.group); this.circ.push([gx, gz, 0.4]);
-    this.giver = { n: ge, x: gx, z: gz, r: gr, r0: gr };
+    M.folk.forEach(([x, z, r], i) => this.addFolk(B.folk[i % B.folk.length], x, z, r));
+    this.addGiver(...M.giver);
 
     // skuter albo sanki
-    const [vk, vx, vz, vr] = M.veh, K = VEH[vk], vg = new THREE.Group(), tilt = new THREE.Group(), vm = prop(vk), sh = blob(1);
-    vm.scale.setScalar(K.s); sh.scale.set(1.5, 1, 2.7);
-    tilt.add(vm); vg.add(tilt, sh); sc.add(vg);
-    this.veh = { kind: vk, K, g: vg, tilt, x: vx, z: vz, r: vr, v: 0, drv: -1, pas: -1 };
+    const [, vx, vz] = M.veh;
+    this.addVeh(...M.veh);
 
     // start: przy drzwiach, z ktorych wracacie, albo na placu
-    const at = this.doors.find((d) => d.i === a.at);
-    this.pl.forEach((p, i) => {
-      const o = this.pl.length > 1 ? (i ? 0.65 : -0.65) : 0;
-      if (at) { const c = Math.cos(at.r), s = Math.sin(at.r); this.put(i, at.x + o * c + 1.3 * s, at.z - o * s + 1.3 * c, at.r); } else this.put(i, o * 1.2, 9.5, PI);
-      p.y = this.groundY(p.x, p.z);
-    });
-    this.yawU = this.yaw = at ? at.r + PI : 0;
+    this.spawn(0, 9.5);
 
     // stanowiska mini gier: swiecace kola dookola placu, kazde z wlasna gra
-    this.stations = [];
-    const sg = [], keys = Object.keys(QUESTS), pondFar = (x, z) => !pond || Math.hypot(x - pond[0], z - pond[1]) > pond[2] + 1.8;
-    // slup swiatla nad kazdym kolem: widac go z drugiego konca placu
-    const bc = document.createElement('canvas'), bx = bc.getContext('2d');
-    bc.width = 4; bc.height = 64;
-    const bg = bx.createLinearGradient(0, 0, 0, 64);
-    bg.addColorStop(0, '#000'); bg.addColorStop(0.55, '#555'); bg.addColorStop(1, '#fff');
-    bx.fillStyle = bg; bx.fillRect(0, 0, 4, 64);
-    this.beamTex = new THREE.CanvasTexture(bc);
-    const beamG = new THREE.CylinderGeometry(1.05, 1.28, 4.2, 28, 1, true);
+    const keys = this.questKeys(), pondFar = (x, z) => !pond || Math.hypot(x - pond[0], z - pond[1]) > pond[2] + 1.8;
+    this.beams();
     const onPath = (x, z) => this.doors.some((d) => { const l2 = d.x * d.x + d.z * d.z, t = clamp((x * d.x + z * d.z) / l2, 0, 1); return Math.hypot(x - d.x * t, z - d.z * t) < 2.1; });
     keys.forEach((k, i) => {
       let at = null;
@@ -208,22 +285,9 @@ export class Town extends RoomScene {
         if (this.freeAt(x, z, 1.9) && !onPath(x, z) && pondFar(x, z) && Math.hypot(x - vx, z - vz) > 3.4 && this.stations.every((s) => Math.hypot(s.x - x, s.z - z) > 4.2)) at = [x, z];
       }
       at ||= [Math.sin(PI / 8 + (i / keys.length) * 2 * PI) * 11, Math.cos(PI / 8 + (i / keys.length) * 2 * PI) * 11];
-      const [name, color] = STN[k], [x, z] = at, y = this.groundY(x, z), grp = new THREE.Group(), ring = marker(1.35, color), it = prop(name, name === 'zly' ? B.mat : undefined), gb = geo(name);
-      if (!gb.boundingBox) gb.computeBoundingBox();
-      const bb = gb.boundingBox, sz = 0.95 / Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);
-      it.scale.setScalar(sz); it.position.y = -((bb.max.y + bb.min.y) / 2) * sz;
-      const spin = new THREE.Group();
-      spin.add(it); spin.position.y = 2.05;
-      ring.arrow.visible = false;
-      const beam = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ color, alphaMap: this.beamTex, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
-      beam.position.y = 2.1; beam.renderOrder = 3;
-      grp.add(ring, spin, beam); grp.position.set(x, y, z);
-      sc.add(grp);
-      sg.push([x, y + 2.05, z, color]);
-      this.stations.push({ k, x, z, y, grp, ring, spin, beam, color });
+      this.addStation(k, ...at);
     });
-    this.beamG = beamG;
-    sc.add(glowAt(sg));
+    sc.add(glowAt(this.stnGlow));
 
     // rzeczy do rozbicia, monety i listy
     this.initSmash();
@@ -242,22 +306,24 @@ export class Town extends RoomScene {
   stationOf(k) { return this.stations.find((s) => s.k === k); }
 
   /** stawia budynek: siatka, kolizje, kopiec pod nim i miejsce przed drzwiami */
-  build(i, m, x, z, r, k, arg) {
+  build(i, m, x, z, r, k, arg, y = 0, flat = false) {
     const D = BLD[m], s = D.s || S, c = Math.cos(r), sn = Math.sin(r), W = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c], odd = Math.abs(sn) > 0.5;
     const o = m === 'sanie' ? makeSleigh(paintOf(this.g)) : prop(m, this.B.mat);
-    o.position.set(x, 0, z); o.rotation.y = r; o.scale.setScalar(s);
+    // flat: bez kopca pod spodem, podstawa modelu chowa sie pod ziemia (wybrzeze)
+    o.position.set(x, y - (flat && D.R ? 0.19 * s : 0), z); o.rotation.y = r; o.scale.setScalar(s);
     this.scene.add(o);
-    const box = (cx, cz, w, d) => { const [wx, wz] = W(cx * s, cz * s), hx = ((odd ? d : w) * s) / 2, hz = ((odd ? w : d) * s) / 2; this.rects.push([wx - hx, wz - hz, wx + hx, wz + hz]); this.walls.push([wx - hx, wz - hz, wx + hx, wz + hz, D.h * s]); };
+    const box = (cx, cz, w, d) => { const [wx, wz] = W(cx * s, cz * s), hx = ((odd ? d : w) * s) / 2, hz = ((odd ? w : d) * s) / 2; this.rects.push([wx - hx, wz - hz, wx + hx, wz + hz]); this.walls.push([wx - hx, wz - hz, wx + hx, wz + hz, y + D.h * s]); };
     if (D.w) box(0, 0, D.w, D.d);
     if (D.ex) box(...D.ex);
     if (D.tun) box(0, D.tun / 2, 1.2, D.tun);
-    if (D.r) { this.circ.push([x, z, D.r * s]); this.walls.push([x - D.r * s, z - D.r * s, x + D.r * s, z + D.r * s, D.h * s]); }
+    if (D.r) { this.circ.push([x, z, D.r * s]); this.walls.push([x - D.r * s, z - D.r * s, x + D.r * s, z + D.r * s, y + D.h * s]); }
     if (D.posts) for (const q of [1, -1]) this.circ.push([...W(q * D.posts * s, 0), 0.8]);
-    if (D.R) this.mounds.push([x, z, D.R * s, 0.17 * s]);
+    if (D.R && !flat) this.mounds.push([x, z, D.R * s, 0.17 * s]);
     if (m === 'wiatrak') { this.blades = prop('smigla', this.B.mat); this.blades.position.set(0, 3.35, 1.42); o.add(this.blades); }
-    if (!k) return;
+    if (!k) return o;
     const [dx, dz] = D.side ? W((D.w / 2) * s + 1.05, 0) : W((D.dx || 0) * s, (D.f ?? D.d / 2) * s + 1);
     this.doors.push({ i, k, a: arg, x: dx, z: dz, r, name: k === 'visit' ? META[arg].title : DOOR[k][2] });
+    return o;
   }
   /** wysokosc ziemi: kopce sniegu pod budynkami */
   groundY(x, z) {
@@ -283,10 +349,14 @@ export class Town extends RoomScene {
     }
     return out;
   }
-  collide(p, rad = 0.3) {
-    super.collide(p, rad);
+  /** brzeg mapy: w miasteczku okragly plot */
+  edge(p, rad) {
     const d = Math.hypot(p.x, p.z), R = this.R - 0.7 - rad;
     if (d > R) { p.x *= R / d; p.z *= R / d; }
+  }
+  collide(p, rad = 0.3) {
+    super.collide(p, rad);
+    this.edge(p, rad);
     const push = (cx, cz, cr) => { const dx = p.x - cx, dz = p.z - cz, l = Math.hypot(dx, dz), r = cr + rad; if (l < r && l > 1e-4) { p.x = cx + (dx / l) * r; p.z = cz + (dz / l) * r; } };
     for (const c of this.circ) push(c[0], c[1], c[2]);
     if (p.hero) for (const c of this.qsolid() || []) push(c[0], c[1], c[2]);
@@ -315,14 +385,21 @@ export class Town extends RoomScene {
     for (const d of this.doors) g.labels.tag(d.name, () => (this.dist(this.my, d.x, d.z) < 10 && this.my.ride === undefined ? this.tv.set(d.x, this.groundY(d.x, d.z) + 3, d.z) : null), 'npc');
     for (const s of this.stations) s.tag = g.labels.tag('', () => (!this.q && this.dist(this.my, s.x, s.z) < 15 ? new V3(s.x, s.y + 3, s.z) : null), 'st');
     this.stationTags();
-    g.labels.tag('Mini gry', () => (!this.q && this.dist(this.my, this.giver.x, this.giver.z) < 9 ? this.tv2.set(this.giver.x, 2.05, this.giver.z) : null), 'npc');
+    g.labels.tag('Mini gry', () => (!this.q && this.dist(this.my, this.giver.x, this.giver.z) < 9 ? this.tv2.set(this.giver.x, this.giver.y + 2.05, this.giver.z) : null), 'npc');
     this.music();
     this.after(1.5, () => { for (const d of this.doors) if (d.k === 'visit') warmRoom(d.a); else if (d.k === 'factory') warmRoom('fabryka'); });
+    this.startMore?.();
     if (snap) return this.restore(snap);
     big(this.M.name, this.B.name === this.M.name ? 'otwarty świat' : this.B.name, 1.8, '#ffc94d');
     if (g.net.host) this.after(2.6, () => this.newOffer());
     if (!bag.tut) this.after(2.1, () => this.intro());
-    else this.after(3, () => radio('Elf Zadaniowy', g.solo ? 'Mini gry czekają w świecących kołach dookoła placu. Polecana daje dziś więcej monet!' : 'Mini gry czekają na was w świecących kołach dookoła placu. Polecana daje dziś więcej monet!', { t: 5.5 }));
+    else this.after(3, () => this.hello());
+  }
+  /** pierwsze slowa po wejsciu: nowa kraina albo przypomnienie o mini grach */
+  hello() {
+    const g = this.g;
+    if (!bag.riw) return radio('Elf Zadaniowy', (g.solo ? 'Otworzyła się nowa kraina: Riwiera! Pizza na skuterze i ktoś sławny czekają nad morzem. Podejdź do bramy' : 'Otworzyła się nowa kraina: Riwiera! Pizza na skuterze i ktoś sławny czekają nad morzem. Podejdźcie do bramy') + ' i wybierz „Krainy”.', { t: 7 });
+    radio('Elf Zadaniowy', g.solo ? 'Mini gry czekają w świecących kołach dookoła placu. Polecana daje dziś więcej monet!' : 'Mini gry czekają na was w świecących kołach dookoła placu. Polecana daje dziś więcej monet!', { t: 5.5 });
   }
   /** napisy nad stanowiskami; polecana gra ma gwiazdke */
   stationTags() {
@@ -373,12 +450,12 @@ export class Town extends RoomScene {
     if (this.t < (this.doorT || 0)) return;
     this.doorT = this.t + 0.5;
     A.play('tap');
-    if (d.k === 'shop') return this.propose({ k: 'shop', b: d.i }, 'Do sklepu: przymierzamy!');
+    if (d.k === 'shop') return this.pass({ k: 'shop', b: d.i });
     if (d.k === 'gate') return this.mapMenu('krainy');
     if (d.k === 'night') return this.nightMenu();
     if (d.k === 'pizza') return this.pizzaT > this.t ? this.g.labels.float('Jeszcze trawię…', new V3(this.my.x, this.my.y + 2.2, this.my.z)) : this.cast('pizza', { p: this.my.i });
-    if (d.k === 'factory') return this.propose({ k: 'factory', b: d.i }, 'Do fabryki zabawek: mieszamy!');
-    this.propose({ k: 'visit', b: d.i, house: d.a }, `W odwiedziny: ${d.name}`);
+    if (d.k === 'factory') return this.pass({ k: 'factory', b: d.i });
+    this.pass({ k: 'visit', b: d.i, house: d.a });
   }
   on_pizza({ p }) {
     const q = this.pl[p];
@@ -386,16 +463,17 @@ export class Town extends RoomScene {
     A.play('munch'); this.g.parts.hearts(q.x, q.y + 1.8, q.z, 6);
     this.g.labels.float('Mniam!', new V3(q.x, q.y + 2.3, q.z), '#ffc94d');
   }
-  rq_go(w) {
+  rq_go(w, by = 0) {
     const g = this.g, map = this.args.map || 'miasto';
-    if (this.gone || !w) return;
+    if (this.gone || !w || this.reading) return;
     if (w.k === 'map') { if (!MAPS[w.map] || this.quests() < MAPS[w.map].need) return; this.gone = true; return g.goto('town', { map: w.map }); }
     this.gone = true;
     if (w.k === 'night') { const lvl = clamp(w.lvl | 0, 1, this.nightMax()); return g.goto('warehouse', { seed: (Math.random() * 1e9) | 0, lvl, route: levelOf(lvl).route, stats: newStats(), home: map }); }
-    // drzwi w miasteczku: bez ekranu ladowania
-    if (w.k === 'factory') return g.goto('factory', { home: map, at: w.b, seed: (Math.random() * 1e9) | 0 }, true);
-    if (w.k === 'visit' && META[w.house]) return g.goto('visit', { home: map, at: w.b, house: w.house }, true);
-    if (w.k === 'shop') return g.goto('shop', { home: map, at: w.b }, true);
+    // drzwi w miasteczku: bez ekranu ladowania i bez pytania; by = kto otworzyl, veh = gdzie zostal pojazd
+    const v = this.veh, veh = [+v.x.toFixed(2), +v.z.toFixed(2), +v.r.toFixed(2)];
+    if (w.k === 'factory') return g.goto('factory', { home: map, at: w.b, seed: (Math.random() * 1e9) | 0, by, veh }, true);
+    if (w.k === 'visit' && META[w.house]) return g.goto('visit', { home: map, at: w.b, house: w.house, by, veh }, true);
+    if (w.k === 'shop') return g.goto('shop', { home: map, at: w.b, by, veh }, true);
     this.gone = false;
   }
   modal(...kids) { const m = el('div.modal', { onclick: (e) => { if (e.target === m) m.remove(); } }); m.append(el('div.card', null, ...kids, button('btn.alt', 'Zamknij', () => m.remove()))); add(m); return m; }
@@ -441,7 +519,14 @@ export class Town extends RoomScene {
         here ? el('p.here', null, 'Tu teraz jesteście') : button('btn', lock ? 'Jeszcze zamknięta' : 'Jedziemy!', () => { close(); this.propose({ k: 'map', map: k }, `Jedziemy: ${M.name}`); }));
       if (lock) info.lastChild.disabled = true;
     };
-    const w = el('div.wmap', { html: `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${road(ROAD, 'rp')}${road(ROAD_L, 'rl')}</svg>` });
+    // morze z falami i szlakiem, na nim wyspy w kolorach krain, a dopiero na wyspach guziki
+    const w = el('div.wmap', { html: `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${SEAW}${road(ROAD, 'rp')}${road(ROAD_L, 'rl')}</svg>` });
+    w.append(el('span.rose', { html: ROSE }));
+    for (const [k, M] of Object.entries(MAPS)) {
+      const B = biomeOf(M.biome), [px, py] = LAND[k][1], [lx, ly] = LAND[k][2];
+      w.append(el('span.isle' + (q < M.need ? '.lock' : ''), { style: `--x:${px}%;--y:${py}%;--lx:${lx}%;--ly:${ly}%;--g0:${B.ground[0]};--g1:${B.ground[1]};--g2:${B.ground[2]}` },
+        ISLE[k].map(([gl, dx, dy, s]) => el('em', { style: `left:${dx}%;top:${dy}%;width:${s}%`, html: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${GL[gl]}</svg>` }))));
+    }
     for (const [k, M] of Object.entries(MAPS)) {
       const B = biomeOf(M.biome), lock = q < M.need, [px, py] = LAND[k][1], [lx, ly] = LAND[k][2];
       const n = (nodes[k] = el('button.land' + (lock ? '.lock' : '') + (k === cur ? '.here' : ''), { type: 'button', style: `--x:${px}%;--y:${py}%;--lx:${lx}%;--ly:${ly}%;--g0:${B.ground[0]};--g1:${B.ground[1]};--g2:${B.ground[2]}`, onclick: () => { A.play('tap'); pick(k); } },
@@ -452,13 +537,14 @@ export class Town extends RoomScene {
     return el('div.two.wide', null, w, el('div', { style: 'display:grid;gap:8px' }, info, button('btn.alt', 'Album zdjęć', () => this.album())));
   }
   helpView() {
-    const duo = !this.g.solo, row = (ic, t, s) => el('div', null, el('i', { html: ICON[ic] }), el('p', null, el('b', null, t), s));
+    const duo = !this.g.solo, W = this.stnWhere || 'dookoła placu', row = (ic, t, s) => el('div', null, el('i', { html: ICON[ic] }), el('p', null, el('b', null, t), s));
     return el('div.help', null,
-      row('flag', 'Mini gry', duo ? ' to świecące koła dookoła placu. Wejdźcie w koło i naciśnijcie „Graj”. Prawie każda wymaga was obojga, a za wygraną są monety. Gra z gwiazdką płaci więcej.' : ' to świecące koła dookoła placu. Wejdź w koło i naciśnij „Graj”. Za wygraną są monety, a gra z gwiazdką płaci więcej.'),
+      ...(this.helpMore?.(row) || []),
+      row('flag', 'Mini gry', duo ? ` to świecące koła ${W}. Wejdźcie w koło i naciśnijcie „Graj”. Prawie każda wymaga was obojga, a za wygraną są monety. Gra z gwiazdką płaci więcej.` : ` to świecące koła ${W}. Wejdź w koło i naciśnij „Graj”. Za wygraną są monety, a gra z gwiazdką płaci więcej.`),
       row('jump', 'Skok', ' i drugi skok w powietrzu: piruet. Duże monety wiszą wysoko, a łuki monet przeskakuje się nad skrzynkami.'),
       row('cane', 'Laska', ' rozbija skrzynki, zaspy i żelki, a z nich lecą monety. Zamach w skoku to uderzenie o ziemię. Stuknięty mieszkaniec krzyknie „ała!”.'),
       row('hand', 'Kamera', ': przeciągnij palcem po prawej połowie ekranu. Lewa połowa to drążek do chodzenia.'),
-      row('door', 'Drzwi', duo ? ': domy znajomych, fabryka zabawek, sklep i garaż z nocną misją. Wchodzicie razem, bez czekania.' : ': domy znajomych, fabryka zabawek, sklep i garaż z nocną misją.'),
+      row('door', 'Drzwi', duo ? ': domy znajomych, fabryka zabawek, sklep i garaż z nocną misją. Kto naciśnie „Wejdź”, ten zabiera was oboje od razu.' : ': domy znajomych, fabryka zabawek, sklep i garaż z nocną misją.'),
       row('map', 'Krainy', ': brama na końcu drogi. Każda wygrana mini gra przybliża otwarcie następnej krainy.'));
   }
   /** pierwsza wizyta: o co tu chodzi */
@@ -470,9 +556,9 @@ export class Town extends RoomScene {
   }
   /** elf przy placu: spis mini gier */
   gamesMenu() {
-    const m = this.modal(el('h2', null, 'Mini gry'), el('p', null, `Wygrane: ${bag.quests}. Każda gra ma swoje koło przy placu. Wybierz, a strzałka cię zaprowadzi.`),
-      el('div.games', null, Object.entries(QUESTS).map(([k, Q]) => {
-        const s = this.stationOf(k), hot = k === this.offer;
+    const m = this.modal(el('h2', null, 'Mini gry'), el('p', null, `Wygrane: ${bag.quests}. Każda gra ma swoje świecące koło. Wybierz, a strzałka cię zaprowadzi.`),
+      el('div.games', null, this.stations.map((s) => {
+        const k = s.k, Q = QUESTS[k], hot = k === this.offer;
         return el('button' + (hot ? '.hot' : ''), { type: 'button', onclick: () => { A.play('tap'); m.remove(); this.guide = { x: s.x, z: s.z, t: Q.name(this) }; } }, el('i', null, Q.ico), el('div', null, el('b', null, Q.name(this) + (hot ? ' ★' : '')), el('span', null, Q.short)), el('em', null, `+${this.qpay(Q, hot)}`));
       })));
   }
@@ -496,7 +582,7 @@ export class Town extends RoomScene {
   chat(n) {
     if (this.t < (n.sayT || 0)) return;
     n.sayT = this.t + 2.6;
-    const L = FOLK_SAY[n.kind], it = this.g.labels.say(L[n.i++ % L.length], () => new V3(n.x, 2.2, n.z), 3.2);
+    const L = n.say || FOLK_SAY[n.kind], it = this.g.labels.say(L[n.i++ % L.length], () => new V3(n.x, (n.y || 0) + (n.tall || 2.2), n.z), 3.2);
     it.n.classList.add('long');
     A.play('tap');
     n.n.play('wave', { restart: true });
@@ -518,8 +604,9 @@ export class Town extends RoomScene {
     v.tilt.add(q.hero.group);
     q.hero.group.position.set(0, v.K.y, v.K.dz[s]); q.hero.group.rotation.y = 0; q.hero.shadow.visible = false;
     A.play(v.kind === 'skuter' ? 'horn' : 'whoosh');
-    this.g.parts.poof(v.x, 0.2, v.z);
-    if (q.me) { this.emoB?.close(); if (s === 0 && !this.vehTip) { this.vehTip = true; radio('Mechanik', v.kind === 'skuter' ? 'Drążek pokazuje, dokąd jechać. Rozpędzony skuter rozbija wszystko po drodze!' : 'Sanki suną jak po maśle. Skręcaj wcześniej i taranuj, co chcesz!', { t: 4.5 }); } }
+    this.g.parts.poof(v.x, this.groundY(v.x, v.z) + 0.2, v.z);
+    this.mounted?.(q, s);
+    if (q.me) { this.emoB?.close(); if (s === 0 && !this.vehTip && !this.split) { this.vehTip = true; radio('Mechanik', v.kind === 'skuter' ? 'Drążek pokazuje, dokąd jechać. Rozpędzony skuter rozbija wszystko po drodze!' : 'Sanki suną jak po maśle. Skręcaj wcześniej i taranuj, co chcesz!', { t: 4.5 }); } }
   }
   /** gdzie stoi pojazd, wie najlepiej ten, kto kieruje: wysiadajac, podaje to obu telefonom */
   rq_dismount(d, p) { if (this.pl[p]?.ride !== undefined) this.cast('dismount', { p, v: this.veh.drv === p ? d?.v : undefined }); }
@@ -530,6 +617,9 @@ export class Town extends RoomScene {
     const side = q.ride ? -1 : 1;
     if (q.ride === 0) { v.drv = -1; v.v = 0; } else v.pas = -1;
     q.ride = undefined; q.fixed = false; q.buf = [];
+    // kto zostal sam z tylu, przesiada sie do przodu i moze jechac dalej
+    const o = this.pl[v.pas];
+    if (v.drv < 0 && o) { v.drv = o.i; v.pas = -1; o.ride = 0; o.hero.group.position.z = v.K.dz[0]; v.tx = undefined; if (o.me) big('Kierujesz!', null, 1, '#ffc94d'); }
     this.scene.add(q.hero.group); q.hero.shadow.visible = true;
     q.x = v.x + Math.cos(v.r) * 1.05 * side; q.z = v.z - Math.sin(v.r) * 1.05 * side; q.r = v.r;
     this.collide(q);
@@ -546,6 +636,11 @@ export class Town extends RoomScene {
       tv = max * s.m * clamp(Math.cos(da) * 0.75 + 0.45, 0.25, 1);
     }
     v.v = damp(v.v, tv, tv > v.v ? K.acc : 2.4, dt);
+    this.roll(dt);
+  }
+  /** pojazd toczy sie przed siebie: taranuje skrzynki i odbija sie od scian */
+  roll(dt) {
+    const v = this.veh;
     v.x += Math.sin(v.r) * v.v * dt; v.z += Math.cos(v.r) * v.v * dt;
     for (const b of this.brk) {
       if (!b.on) continue;
@@ -556,8 +651,8 @@ export class Town extends RoomScene {
     const bx = v.x, bz = v.z;
     this.collide(v, 0.7);
     const hit = Math.hypot(v.x - bx, v.z - bz);
-    if (hit > 0.01 && v.v > 2.5) { v.v *= 1 - clamp(hit * 7, 0, 0.5); if (hit > 0.06 && (this.thT || 0) < this.t) { this.thT = this.t + 0.5; A.play('thump', 0.45); this.shake = 0.35; } }
-    p.v = 0;
+    if (hit > 0.01 && Math.abs(v.v) > 2.5) { v.v *= 1 - clamp(hit * 7, 0, 0.5); if (hit > 0.06 && (this.thT || 0) < this.t) { this.thT = this.t + 0.5; A.play('thump', 0.45); this.shake = 0.35; } }
+    this.my.v = 0;
   }
   /** palec na prawej polowie ekranu: w bok obraca kamere, w gore i w dol zmienia jej wysokosc */
   look(dt) {
@@ -570,10 +665,12 @@ export class Town extends RoomScene {
   vehicle(dt) {
     const v = this.veh, me = this.my, K = v.K;
     if (v.drv !== me.i) { if (v.drv >= 0 && v.tx !== undefined) { v.x = damp(v.x, v.tx, 12, dt); v.z = damp(v.z, v.tz, 12, dt); v.r += wrapPi(v.tr - v.r) * Math.min(1, dt * 12); v.v = v.tv; } else v.v = damp(v.v, 0, 4, dt); }
-    const y = this.groundY(v.x, v.z), turn = wrapPi(v.r - (v.pr ?? v.r)) / Math.max(dt, 1e-3);
+    const y = this.groundY(v.x, v.z), turn = wrapPi(v.r - (v.pr ?? v.r)) / Math.max(dt, 1e-3), fx = Math.sin(v.r) * 0.8, fz = Math.cos(v.r) * 0.8;
     v.pr = v.r;
     v.g.position.set(v.x, y, v.z); v.g.rotation.y = v.r;
     v.tilt.rotation.z = damp(v.tilt.rotation.z, clamp(turn * 0.12 * Math.min(1, v.v / 4), -0.32, 0.32), 6, dt);
+    // na zboczu pojazd pochyla sie razem z droga
+    v.tilt.rotation.x = damp(v.tilt.rotation.x, -Math.atan2(this.groundY(v.x + fx, v.z + fz) - this.groundY(v.x - fx, v.z - fz), 1.6), 9, dt);
     for (const p of this.pl) if (p.ride !== undefined) { const dz = K.dz[p.ride]; p.x = v.x + Math.sin(v.r) * dz; p.z = v.z + Math.cos(v.r) * dz; p.r = v.r; p.y = y + K.y; p.v = 0; p.a = 'sit'; }
     const mine = me.ride !== undefined;
     if (mine && !this.yawHold && v.v > 1) { this.yawU += wrapPi(v.r + PI - this.yawU) * (1 - Math.exp(-2.2 * dt)); this.yaw = this.yawU; }
@@ -621,18 +718,20 @@ export class Town extends RoomScene {
     const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), T = (this.tiltS = damp(this.tiltS, this.tilt ?? 0.5, 10, dt));
     // budynek miedzy kamera a postacia: kamera podjezdza blizej
     let k = 1;
-    for (let i = 1; i <= 8 && k === 1; i++) { const t = i / 8, x = f.x + sn * D0 * t, z = f.z + cs * D0 * t, y = 1.5 + D0 * T * t; if (this.walls.some((w) => x > w[0] - 0.35 && x < w[2] + 0.35 && z > w[1] - 0.35 && z < w[3] + 0.35 && y < w[4])) k = Math.max(0.2, t - 0.16); }
+    for (let i = 1; i <= 8 && k === 1; i++) { const t = i / 8, x = f.x + sn * D0 * t, z = f.z + cs * D0 * t, y = f.y + 1.5 + D0 * T * t; if (this.walls.some((w) => x > w[0] - 0.35 && x < w[2] + 0.35 && z > w[1] - 0.35 && z < w[3] + 0.35 && y < w[4])) k = Math.max(0.2, t - 0.16); }
     this.camK = damp(this.camK, k, k < this.camK ? 14 : 3, dt);
     const D = D0 * this.camK, sh = (this.shake = Math.max(0, (this.shake || 0) - dt * 1.6));
     // patrzymy daleko przed postac: ona stoi w dolnej czesci kadru, a przed nia widac droge
-    const ah = (tall ? 4.2 : 2.4) * clamp(1.4 - T, 0.35, 1);
-    c.position.set(f.x + sn * D + Math.sin(this.t * 71) * sh * 0.14, f.y + 1.5 + D * T + Math.sin(this.t * 83) * sh * 0.12, f.z + cs * D);
+    const ah = (tall ? 4.2 : 2.4) * clamp(1.4 - T, 0.35, 1), cx = f.x + sn * D, cz = f.z + cs * D, cy = f.y + 1.5 + D * T;
+    // pod gorke kamera nie wchodzi w zbocze
+    this.camUp = damp(this.camUp || 0, Math.max(0, this.groundY(cx, cz) + 2.2 - cy), 9, dt);
+    c.position.set(cx + Math.sin(this.t * 71) * sh * 0.14, cy + this.camUp + Math.sin(this.t * 83) * sh * 0.12, cz);
     c.lookAt(f.x - sn * ah, f.y + 1.3, f.z - cs * ah);
   }
-  /** zdjecie: kamera staje przed para, blysk i odbitka do albumu */
-  snap([x, z]) {
-    const g = this.g, P = this.pl, mx = P.reduce((a, p) => a + p.x, 0) / P.length, mz = P.reduce((a, p) => a + p.z, 0) / P.length, l = Math.hypot(x, z) || 1, ox = x / l, oz = z / l, y = this.groundY(mx, mz);
-    this.my.r = Math.atan2(ox, oz);
+  /** zdjecie: kamera staje przed para (albo przed kim trzeba), blysk i odbitka do albumu */
+  snap([x, z], P = this.pl) {
+    const g = this.g, mx = P.reduce((a, p) => a + p.x, 0) / P.length, mz = P.reduce((a, p) => a + p.z, 0) / P.length, l = Math.hypot(x, z) || 1, ox = x / l, oz = z / l, y = this.groundY(mx, mz);
+    if (P.includes(this.my)) this.my.r = Math.atan2(ox, oz);
     this.shotCam = { until: this.t + 2.5, x: mx + ox * 4.4, y: y + 1.7, z: mz + oz * 4.4, lx: mx, ly: y + 1.15, lz: mz };
     this.after(0.55, () => {
       A.play('photo');
@@ -658,7 +757,7 @@ export class Town extends RoomScene {
     const g = this.g, p = this.my;
     this.slowK = this.pizzaT > this.t ? 1.22 : 1;
     if (this.live) {
-      if (p.ride === 0) this.drive(dt); else if (p.ride === 1) { p.v = 0; this.look(dt); } else this.walk(dt);
+      if (p.ride === 0) this.drive(dt); else if (p.ride === 1) { p.v = 0; this.look(dt); this.steer?.(dt); } else this.walk(dt);
       this.lerpPeer(dt);
       this.vehicle(dt);
       this.qtick(dt);
@@ -680,6 +779,7 @@ export class Town extends RoomScene {
       if (hot && Math.random() < dt * 5) g.parts.sparkle(s.x + (Math.random() - 0.5) * 1.6, s.y + 0.4 + Math.random() * 2, s.z + (Math.random() - 0.5) * 1.6, 1, 0xffe08a);
     }
     if (this.blades) this.blades.rotation.z += dt * 0.9;
+    this.more?.(dt);
     this.sky.tick(dt);
     this.snow.update(dt, g.cam, g.uScale);
     this.follow(dt);
@@ -715,6 +815,7 @@ export class Town extends RoomScene {
       else if (st) c = { icon: 'flag', label: 'Graj', hot: true, st, fn: () => this.offerBox(st.k) };
       else if (!this.q && this.dist(p, this.giver.x, this.giver.z) < 2.4) c = { icon: 'talk', label: 'Mini gry', fn: () => this.gamesMenu() };
       else if (n) c = { icon: 'talk', label: 'Pogadaj', fn: () => this.chat(n) };
+      else c = this.spotCtx?.(p) || null;
     }
     c ||= this.qctx(true);
     this.ctx = c;
@@ -726,15 +827,15 @@ export class Town extends RoomScene {
     const h = this.qhud(), n = this.qn, set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
     n.box.classList.toggle('idle', !h); n.box.classList.toggle('low', !!h && h.t < 15);
     set(n.h, h ? h.name : `Mini gry: ${bag.quests}`); set(n.tm, h ? fmt(h.t) : '');
-    set(n.p, h ? h.text : this.offer ? `Polecana: ${QUESTS[this.offer].name(this)} ★` : 'Wejdź w świecące koło przy placu');
+    set(n.p, h ? h.text : this.offer ? `Polecana: ${QUESTS[this.offer].name(this)} ★` : this.idleTip || 'Wejdź w świecące koło przy placu');
     n.barW.style.display = h && h.prog !== undefined ? '' : 'none';
     if (h && h.prog !== undefined) n.bar.style.width = clamp(h.prog, 0, 1) * 100 + '%';
     // strzalka: zadanie, cel wybrany na mapie albo polecana gra
     const G = this.guide, hs = this.offer && !this.q ? this.stationOf(this.offer) : null;
     if (G && (this.q || this.dist(p, G.x, G.z) < 2.6)) this.guide = null;
     const w = this.qway() || (this.guide ? [[G.x, G.z], G.t] : hs && p.ride === undefined && this.stations.every((s) => this.dist(p, s.x, s.z) > 7) ? [[hs.x, hs.z], 'Mini gra'] : null);
-    this.wayQ.set(w ? this.tv.set(w[0][0], 1.2, w[0][1]) : null, g.cam, p, w?.[1]);
-    this.wayP.set(o && this.dist(p, o.x, o.z) > 15 ? this.tv2.set(o.x, 1.4, o.z) : null, g.cam, p, o?.info.name);
+    this.wayQ.set(w ? this.tv.set(w[0][0], this.groundY(w[0][0], w[0][1]) + 1.2, w[0][1]) : null, g.cam, p, w?.[1]);
+    this.wayP.set(o && this.dist(p, o.x, o.z) > 15 ? this.tv2.set(o.x, o.y + 1.4, o.z) : null, g.cam, p, o?.info.name);
     this.jumpB.show(p.ride === undefined);
   }
   dispose() {

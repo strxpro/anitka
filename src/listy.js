@@ -1,21 +1,34 @@
 import * as THREE from 'three';
 import * as A from './audio.js';
 import { add, big, button, el, radio } from './ui.js';
-import { LISTY, openLetter } from './letter.js';
+import { LISTY, openLetter, tagged } from './letter.js';
 import { marker } from './fx.js';
 import { releaseStick } from './input.js';
 
 // Listy do znalezienia. Widzi je tylko telefon, na ktorym gra Anitka; kolekcja zapisuje sie na tym telefonie.
 const KEY = 'sm_listy';
 export const hers = (g) => g.players[g.me]?.name === 'Anitka';
-export const found = () => { try { return JSON.parse(localStorage.getItem(KEY)).filter((i) => LISTY[i]); } catch { return []; } };
-export function keep(i) { const f = found(); if (f.includes(i)) return false; localStorage.setItem(KEY, JSON.stringify([...f, i])); return true; }
+// zwykle listy pamieta sie po numerze, a te ze znacznikiem (np. od Charlesa) po znaczniku: numer moze sie zmienic, gdy dojda nowe
+const raw = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
+export const found = () => [...new Set(raw().map((v) => (typeof v === 'string' ? tagged(v) : v)).filter((i) => LISTY[i]))];
+export function keep(i) {
+  if (!LISTY[i] || found().includes(i)) return false;
+  try { localStorage.setItem(KEY, JSON.stringify([...raw(), LISTY[i].tag || i])); } catch { /* bez pamieci: list i tak sie otworzy */ }
+  return true;
+}
 const any = (a) => a[(Math.random() * a.length) | 0];
 
-/** losuje list, ktorego jeszcze nie ma w kolekcji (0 to list z finalu) */
+/** losuje list, ktorego jeszcze nie ma w kolekcji (0 to list z finalu, listy ze znacznikiem wrecza ktos osobiscie) */
 function draw(skip) {
-  const ids = LISTY.map((_, i) => i).filter((i) => i > 0 && !skip.includes(i)), f = found(), fresh = ids.filter((i) => !f.includes(i));
+  const ids = LISTY.map((_, i) => i).filter((i) => i > 0 && !LISTY[i].tag && !skip.includes(i)), f = found(), fresh = ids.filter((i) => !f.includes(i));
   return any(fresh.length ? fresh : ids);
+}
+
+/** list, ktorego Anitka jeszcze nie ma i ktory nie lezy teraz na mapie (np. do wylowienia w butelce); -1, gdy takiego nie ma */
+export function freshId(s) {
+  if (!hers(s.g)) return -1;
+  const f = found(), out = (s.mail || []).map((q) => q.id), ids = LISTY.map((_, i) => i).filter((i) => i > 0 && !LISTY[i].tag && !f.includes(i) && !out.includes(i));
+  return ids.length ? any(ids) : -1;
 }
 
 const PAPER = [[0xffc2d6, 0xff8fb6], [0xfff1de, 0xf0c98a], [0xcfe4ff, 0x8fb8ee], [0xd8f2dc, 0x86c79a]];
@@ -47,36 +60,42 @@ export function hide(s, n) {
     s.mail.push({ id, x, z, y, m, r });
   }
 }
-/** co klatke: koperty wiruja, a podejscie do koperty otwiera list */
+/** co klatke: koperty wiruja, a podejscie do koperty otwiera list (z siodelka skutera tez, wystarczy przejechac obok) */
 export function tick(s, dt) {
   if (!s.mail?.length) return;
   if (!s.mailTip && s.t > 8.5) { s.mailTip = true; radio('Poczta elfów', 'Gdzieś tutaj leży list do Ciebie. Wypatruj koperty!', { t: 4 }); }
-  const p = s.my;
+  const p = s.my, reach = p.ride === undefined ? 0.62 : 1.6;
   for (const q of s.mail) {
     q.m.position.y = q.y + 0.8 + Math.sin(s.t * 2.4 + q.x) * 0.08;
     q.m.rotation.y += dt * 1.5;
     q.r.tick(s.t);
-    if (!p.busy && !p.e && !p.up && !p.rd && !p.c && p.ride === undefined && !s.awake && !s.frozen && s.phase !== 'caught' && Math.hypot(p.x - q.x, p.z - q.z) < 0.62) { open(s, q); return; }
+    if (!p.busy && !p.e && !p.up && !p.rd && !p.c && !s.awake && !s.frozen && s.phase !== 'caught' && Math.hypot(p.x - q.x, p.z - q.z) < reach) { open(s, q); return; }
   }
 }
-/** Tylko czytajaca osoba stoi w miejscu. Druga gra dalej, a zegar czeka na obie. */
-async function open(s, q) {
-  const g = s.g, p = s.my;
+function open(s, q) {
   s.mail = s.mail.filter((o) => o !== q);
   q.m.visible = q.r.visible = false;
-  g.parts.sparkle(q.x, q.y + 1, q.z, 16);
+  s.g.parts.sparkle(q.x, q.y + 1, q.z, 16);
   A.play('pick');
-  const fresh = keep(q.id);
+  read(s, q.id);
+}
+/** Otwiera list o danym numerze. Tylko czytajaca osoba stoi w miejscu: druga gra dalej, a zegar czeka na obie. */
+export function read(s, id, done) {
+  const g = s.g, p = s.my;
+  if (p.rd || !LISTY[id]) return false;
+  const fresh = keep(id);
   p.rd = 1; p.v = 0; p.emo = null;
   g.reading = true;
   releaseStick();
   s.emoB?.close();
-  await openLetter(document.getElementById('ui'), { id: q.id, btn: 'Do kolekcji', onDone: () => {
+  openLetter(document.getElementById('ui'), { id, btn: 'Do kolekcji', onDone: () => {
     p.rd = 0;
     g.reading = false;
     if (g.scene === s) s.music?.();
     big(fresh ? 'Nowy list!' : 'Znów ten list', `masz ${found().length} z ${LISTY.length}`, 1.6, '#ff9dc4');
+    done?.(fresh);
   } });
+  return true;
 }
 
 const MAIL = '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="26" height="19" rx="3"/><path d="M4 9l12 9 12-9"/></svg>';
@@ -87,11 +106,13 @@ export function mailButton() {
   b.count();
   return b;
 }
-function collection() {
-  const f = found(), m = el('div.modal', { onclick: (e) => { if (e.target === m) m.remove(); } });
+/** kolekcja: kazdy znaleziony list da sie otworzyc jeszcze raz, zapisac jako obrazek i wyslac */
+export function collection(music = () => A.playMusic('lobby', 0.8)) {
+  const f = found(), m = el('div.modal.mails', { onclick: (e) => { if (e.target === m) m.remove(); } });
   const tile = (l, i) => f.includes(i)
-    ? el('button', { type: 'button', 'aria-label': `List: ${l.powitanie}`, onclick: () => { A.play('tap'); openLetter(document.getElementById('ui'), { id: i, btn: 'Zamknij', onDone: () => A.playMusic('lobby', 0.8) }); } }, el('img', { src: `/icons/${l.ikona}.png`, alt: '', draggable: 'false' }))
-    : el('div', { 'aria-label': 'Jeszcze nieznaleziony' }, '?');
-  m.append(el('div.card', null, el('h2', null, 'Moje listy'), el('p', null, f.length === LISTY.length ? 'Masz wszystkie!' : f.length ? `Masz ${f.length} z ${LISTY.length}. Reszta czeka w miasteczkach, w domach, w fabryce i w magazynie.` : 'Szukaj kopert w miasteczkach, w domach, w fabryce i w magazynie.'), el('div.mailgrid', null, LISTY.map(tile)), button('btn.alt', 'Zamknij', () => m.remove())));
+    ? el('button', { type: 'button', 'aria-label': `List: ${l.powitanie}`, onclick: () => { A.play('tap'); openLetter(document.getElementById('ui'), { id: i, btn: 'Zamknij', onDone: music }); } }, el('img', { src: `/icons/${l.ikona}.png`, alt: '', draggable: 'false' }))
+    : el('div' + (l.tag ? '.sp' : ''), { 'aria-label': 'Jeszcze nieznaleziony' }, l.tag ? '★' : '?');
+  m.append(el('div.card', null, el('h2', null, 'Moje listy'), el('p', null, f.length === LISTY.length ? 'Masz wszystkie! Dotknij listu, żeby go przeczytać, zapisać w zdjęciach albo wysłać.' : f.length ? `Masz ${f.length} z ${LISTY.length}. Dotknij listu, żeby go przeczytać, zapisać albo wysłać. Reszta czeka w krainach, w domach, w fabryce i w magazynie, a ten z gwiazdką ktoś wręczy osobiście.` : 'Szukaj kopert w krainach, w domach, w fabryce i w magazynie. List z gwiazdką ktoś wręczy osobiście.'), el('div.mailgrid', null, LISTY.map(tile)), button('btn.alt', 'Zamknij', () => m.remove())));
   add(m);
+  return m;
 }

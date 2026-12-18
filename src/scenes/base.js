@@ -225,6 +225,7 @@ export class RoomScene extends Base {
     if (was > 0.12 && !p.jy) this.touchdown(p, false);
     p.a = s.a; p.run = s.a === 'run' || s.a === 'carryRun';
     if (!!s.e !== !!p.e) { p.e = s.e; this.elfFx(p); }
+    p.pn = !!s.pn;
     if (!!s.rd !== !!p.rd) { p.rd = s.rd ? 1 : 0; if (p.tag) p.tag.n.textContent = p.info.name + (p.rd ? ' czyta list' : ''); if (p.rd) this.g.parts.hearts(p.x, 2, p.z, 4); }
   }
   onPeer(d) {
@@ -298,7 +299,14 @@ export class RoomScene extends Base {
     c.position.set(this.cf.x + o.x * cs + o.z * sn + Math.sin(this.t * 71) * sh * 0.14, o.y + Math.sin(this.t * 83) * sh * 0.12, this.cf.z - o.x * sn + o.z * cs);
     c.lookAt(this.cf.x - sn * 0.5, 0.4, this.cf.z - cs * 0.5);
   }
-  /** we dwoje wszedzie idzie sie razem: druga osoba dostaje pytanie, a zgoda leci do hosta jako prosba 'go' */
+  /** drzwi: wchodzi sie od razu i razem, bez pytania. Czeka sie tylko, gdy druga osoba czyta list albo przymierza w sklepie. */
+  pass(w) {
+    const o = this.peer;
+    if (o && (o.rd || o.pn)) { A.play('back'); big(o.rd ? `${o.info.name} czyta list` : `${o.info.name} przymierza`, 'jeszcze chwilka', 1.2, '#ff9dc4'); return; }
+    if (this.q && !this.q.over) { A.play('back'); big('Najpierw mini gra', 'drzwi poczekają', 1.1, '#ff9dc4'); return; }
+    this.ask('go', w);
+  }
+  /** wieksze decyzje (nocna misja, inna kraina, zmiana w fabryce): druga osoba dostaje pytanie, a zgoda leci do hosta jako prosba 'go' */
   propose(w, label) {
     if (this.g.solo) return this.ask('go', w);
     if (!this.inv) this.cast('inv', { p: this.g.me, w, label });

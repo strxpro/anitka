@@ -20,6 +20,15 @@ export const BIOME = {
     trees: ['cyprys', 'cyprys', 'pine2'], bush: 'beczka', snow: { n: 160, size: 0.07, speed: -0.12, color: 0xffe08a, a: 0.8 }, snowy: false, dust: 0xe3cfa2,
     brk: ['beczka', 'skrzynia', 'beczka', 'tyres', 'skrzynia', 'gift1'], folk: ['ogrodniczka', 'piekarz', 'urwis', 'mechanik'], music: 'toskania', lamp: 0xffb45a,
   },
+  riwiera: {
+    name: 'Riwiera',
+    sky: { low: [0.96, 0.56, 0.42], high: [0.15, 0.19, 0.48], hor: [1.0, 0.7, 0.4], aur: 0, stars: 0.35 },
+    fog: 0xd6a08c, hemi: [0xffe2c8, 0x80708a, 2.15], sun: [0xffc08a, 2.5], back: [0xff9db8, 0.95],
+    ground: ['#e2c88e', '#3fa9c8', '#f3e2b4'], path: '#e9d9b4', hill: [0x8fa860, 0x5f7f4a], water: [0x3fa9c8, 0x9fe0e8],
+    mat: mat({ snow: 'D9825B', snow2: 'B5573F', pine: '5F8F3A', pine2: '3F6B2E', wallA: 'F4DDB0', wallC: 'F6C89A', stone: 'D6C6AA', stone2: 'A8957A' }),
+    trees: ['cyprys', 'cyprys', 'pine2'], bush: 'beczka', snow: { n: 110, size: 0.06, speed: -0.1, color: 0xffe9b0, a: 0.7 }, snowy: false, dust: 0xe9d9b4,
+    brk: ['beczka', 'skrzynia', 'beczka', 'skrzynia', 'gift1', 'tyres'], folk: ['rybak', 'signora', 'bambina', 'turysta'], music: 'riwiera', lamp: 0xffc070,
+  },
   cukier: {
     name: 'Kraina cukru',
     sky: { low: [0.6, 0.3, 0.55], high: [0.2, 0.1, 0.34], hor: [1.0, 0.6, 0.72], aur: 0.9, stars: 0.9, aurA: [1.0, 0.45, 0.7], aurB: [0.6, 0.9, 1.0] },

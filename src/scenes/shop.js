@@ -219,7 +219,9 @@ export class Shop extends RoomScene {
   }
   hitList() { const l = super.hitList(), k = this.keeper; l.push({ id: 'k', x: k.x, z: k.z + 0.9 }); return l; }
   ouch(id, by) { this.ouchNpc(this.keeper, by, OUCH); }
-  rq_go() { if (!this.gone) { this.gone = true; this.g.goto('town', { map: this.args.home || 'miasto', at: this.args.at }, true); } }
+  rq_go(_, by = 0) { if (!this.gone && !this.reading) { this.gone = true; this.g.goto('town', { map: this.args.home || 'miasto', at: this.args.at, by, veh: this.args.veh }, true); } }
+  /** druga osoba wie, ze przymierzam: nie wyciagnie mnie ze sklepu w pol zakupu */
+  extra() { return this.panel ? { pn: 1 } : null; }
 
   update(dt) {
     const g = this.g, p = this.my, k = this.keeper, t = this.t;
@@ -253,7 +255,7 @@ export class Shop extends RoomScene {
       const s = this.stands.filter((q) => this.dist(p, q.x, q.z) < (q.big ? 2.3 : q.desk ? 1.5 : 1.7)).sort((a, b) => this.dist(p, a.x, a.z) - this.dist(p, b.x, b.z))[0];
       if (s) c = { icon: s.desk ? 'up' : 'shop', label: s.label, hot: true, fn: () => this.browse(s) };
       else if (this.dist(p, this.keeper.x, this.keeper.z + 1.9) < 2) c = { icon: 'talk', label: 'Pogadaj', fn: () => this.chat() };
-      else if (this.dist(p, this.in.x, this.in.z + 0.25) < 1) c = { icon: 'door', label: 'Wyjdź', fn: () => this.propose({ k: 'out' }, 'Wracamy do miasteczka?') };
+      else if (this.dist(p, this.in.x, this.in.z + 0.25) < 1) c = { icon: 'door', label: 'Wyjdź', fn: () => this.pass({ k: 'out' }) };
     }
     this.ctx = c;
     this.act.show(!!c);

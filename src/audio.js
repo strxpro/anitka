@@ -317,6 +317,11 @@ SONGS.toskania = { bpm: 164, tr: [
   ['mand', 0.8, `A4:.5 A4:.5 A4:.5 A4:.5 B4:.5 C5:.5 | B4:.5 B4:.5 B4:.5 B4:.5 C5:.5 D5:.5 | C5:.5 C5:.5 C5:.5 C5:.5 D5:.5 E5:.5 | D5:.5 C5:.5 B4:.5 A4:1.5 | E5:.5 E5:.5 E5:.5 E5:.5 F5:.5 E5:.5 | D5:.5 D5:.5 D5:.5 D5:.5 E5:.5 D5:.5 | C5:.5 C5:.5 C5:.5 C5:.5 D5:.5 C5:.5 | B4:.5 A4:.5 G#4:.5 A4:1.5 | E5 E5:.5 F5 E5:.5 | D5 D5:.5 E5 D5:.5 | C5 C5:.5 D5 C5:.5 | B4:.5 C5:.5 B4:.5 A4:1.5 | G4:.5 C5:.5 E5:.5 G5 E5:.5 | F5:.5 E5:.5 D5:.5 C5 G4:.5 | A4:.5 C5:.5 E5:.5 A5 G5:.5 | F5:.5 E5:.5 D5:.5 E5:1.5`],
   ['pizz', 0.55, acc('Am E Am Am Am Dm Am E Am Dm Am E C G F E', '6')],
   ['tamb', 0.5, `C4 C4:.5 C4 C4:.5`], ['kick', 0.45, `C2:1.5 C2:1.5`]] };
+// Riwiera: wlasna barkarola na mandoline, lagodnie bujana jak lodka przy molo
+SONGS.riwiera = { bpm: 136, tr: [
+  ['mand', 0.75, `B4 B4:.5 D5 B4:.5 | G4 B4:.5 D5:1.5 | C5 C5:.5 E5 C5:.5 | A4 C5:.5 F#5:1.5 | F#5 E5:.5 D5 C5:.5 | A4 B4:.5 C5:1.5 | B4 A4:.5 G4 B4:.5 | D5:3 | G5 G5:.5 F#5 E5:.5 | D5 B4:.5 D5:1.5 | E5 E5:.5 D5 C5:.5 | E5 G5:.5 E5:1.5 | D5 E5:.5 F#5 A5:.5 | G5:.5 F#5:.5 E5:.5 D5 C5:.5 | B4 D5:.5 G5 B4:.5 | G4:2 -`],
+  ['pizz', 0.5, acc('G G D D D D G G G Em C C D D G G', '6')],
+  ['tamb', 0.28, `- C4:.5 - C4:.5`], ['kick', 0.3, `C2:3`]] };
 // sklep Mikolaja: wlasna, bujana melodyjka
 SONGS.shop = { bpm: 124, sw: 0.17, tr: [
   ['glock', 0.85, `E5 G5:.5 E5:.5 C5 E5 | D5 F5:.5 D5:.5 B4 D5 | C5 E5:.5 C5:.5 A4 C5 | B4:.5 C5:.5 D5:.5 B4:.5 G4:2 | E5 G5:.5 E5:.5 C5 E5 | D5 F5:.5 D5:.5 B4 D5 | C5:.5 D5:.5 E5:.5 F5:.5 G5 B4 | C5:1.5 G4:.5 C5 - | A5 F5:.5 A5:.5 G5 E5 | F5 D5:.5 F5:.5 E5 C5 | D5 B4:.5 D5:.5 B4 G4 | B4:.5 A4:.5 B4:.5 C5:.5 D5:2 | E5 G5:.5 E5:.5 C5 E5 | D5 F5:.5 D5:.5 B4 D5 | C5:.5 E5:.5 G5:.5 C6:.5 B5:.5 G5:.5 A5:.5 B5:.5 | C6:1.5 G5:.5 C6 -`],
@@ -339,6 +344,7 @@ layer('factory', ['pad', 0.45, pads('G D Em Bm C G Am D G D Em Bm C G D G', 4)],
 layer('cukier', ['pad', 0.5, pads('G G G D G G G D G G Am D G G G D G', 3)], ['glock', 0.34, shift(mel('cukier'), 12), ALT]);
 layer('lod', ['pad', 0.5, pads('G G C G G G C G G G C G D G G C G', 4)], ['flute', 0.5, shift(mel('lod'), 12), ALT]);
 layer('toskania', ['accn', 0.6, pads('Am E Am Am Am Dm Am E Am Dm Am E C G F E', 3)]);
+layer('riwiera', ['accn', 0.5, pads('G G D D D D G G G Em C C D D G G', 3)], ['flute', 0.42, mel('riwiera'), ALT]);
 layer('shop', ['flute', 0.5, mel('shop'), ALT]);
 layer('dom', ['flute', 0.5, shift(mel('dom'), 12), ALT], ['harp', 0.3, arp('D D D G D G A D D D D G D G A D D D D G D G A D D', 3), ALT]);
 for (const s of Object.values(SONGS)) s.len = s.tr[0][2].reduce((a, x) => a + x[1], 0);

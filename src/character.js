@@ -55,6 +55,12 @@ export const FOLK = {
   urwis: { kind: 'kid', pal: { primary: 'F08A3C', secondary: 'B8562B', hair: 'F2CC7A', accent: '6CB8FF', trim: 'FFF6EC' } },
   mala: { kind: 'kid', pal: { primary: 'C9A7F5', secondary: '8A5FD0', hair: '6E4126', accent: 'FF6FA8', trim: 'FFF6EC' } },
   polarnik: { kind: 'dad', pal: { primary: '8FD3F0', secondary: '4E9CC8', hair: 'F7F2EA', extra: '26335F', trim: 'FFFFFF' } },
+  // wybrzeze
+  rybak: { kind: 'dad', pal: { primary: '2F6FB0', secondary: '1F4E86', hair: 'E6E1E8', extra: 'F2E6CF', trim: 'FFF6EC' } },
+  signora: { kind: 'nonna', pal: { primary: 'E0574F', secondary: 'A83A3A', hair: '3A2A22', accent: 'FFC94D', trim: 'FFF6EC' } },
+  bambina: { kind: 'kid', pal: { primary: 'FFD24D', secondary: 'E0A22A', hair: '5A3A26', accent: 'FF6FA8', trim: 'FFF6EC' } },
+  turysta: { kind: 'dad', pal: { primary: 'F4F1EA', secondary: 'B9C6D9', hair: 'C98F4A', extra: '3E9C95', trim: 'FF8A4A' } },
+  charles: { kind: 'dad', pal: { primary: 'DC1B32', secondary: '8E1220', hair: '2B1D16', extra: '17141F', trim: 'FFFFFF' } },
 };
 
 const matCache = new Map();
