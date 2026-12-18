@@ -65,7 +65,7 @@ Obroty budynków tylko co 90 stopni, więc kolizje to prostokąty plus koła (dr
 - `t12` cała noc we dwoje, `t17` wsiadanie do sań, `t22` listy, `t23` zmiana w fabryce
 - `t20 [mapa] [poziomo]` miasteczko solo, `t21` miasteczko we dwoje, `mapa [mapa] [poziomo] [wygrane]` zrzuty mapek
 - `t24` list jako obrazek i kolekcja w pauzie
-- Riwiera: `t25` solo (skuter, pizza, cytryny, wyścig, skarb, zdjęcie, Charles), `t26` we dwoje (podział sterowania, zamiana miejsc, Charles, drzwi), `t27` dojazd pod każdy adres, `t28` lody, wędka i pit stop solo, `t29` to samo we dwoje, `t30` zrzuty mapki krain, `t31` obłoki i delfiny
+- Riwiera: `t25` solo (skuter, pizza, cytryny, wyścig, skarb, zdjęcie, Charles), `t26` we dwoje (podział sterowania, zamiana miejsc, Charles, drzwi), `t27` dojazd pod każdy adres, `t28` lody, wędka i pit stop solo, `t29` to samo we dwoje, `t30` zrzuty mapki krain, `t31` obłoki i delfiny, `t32` Charles czeka, gdy ona czyta, i nie wita od nowa, póki nie odejdzie
 - `look <mapa> "x,y,z,lx,ly,lz"` zrzut krainy z dowolnego miejsca
 - `t16`, `t18`, `t19` opisują starszy przebieg (pauza przy liście, sklep jako okno) i są zastąpione przez `t22`, `t20`, `t21`
 

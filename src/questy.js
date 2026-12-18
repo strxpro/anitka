@@ -368,7 +368,7 @@ export const QUESTS = {
       if (Math.hypot(pl.x - x, pl.z - z) > 2.6) return;
       q.em[p] = s.t;
       if (close) q.em[1 - p] = s.t;
-      if (s.g.solo || Math.abs(q.em[0] - q.em[1]) < 4) { q.shot = true; s.cast('qe', { e: 'snap' }); s.after(2.7, () => s.q === q && s.qfinish(true)); }
+      if (s.g.solo || Math.abs(q.em[0] - q.em[1]) < 4) { q.shot = true; q.t = Math.max(q.t, 3.5); s.cast('qe', { e: 'snap' }); s.after(2.7, () => s.q === q && s.qfinish(true)); }
     },
     ev(s, q) { q.shot = true; q.mk.visible = false; s.snap(s.shotDir?.(q.d.at) || q.d.at); },
     tick(s, q) { q.mk.tick(s.t); },
@@ -451,7 +451,7 @@ export const QUESTS = {
     place(s, q) { const a = s.addr[q.d.stops[q.n][0]]; move(s, q.mk, a.x, a.z); q.bag.children.forEach((b, i) => (b.visible = i < q.d.stops.length - q.n)); },
     /** k > 1: host patrzy lagodniej, bo pozycje skutera z drugiego telefonu zna z malym opoznieniem */
     near(s, q, k = 1) { const v = s.veh, a = s.addr[q.d.stops[q.n]?.[0]]; return !!a && Math.hypot(v.x - a.x, v.z - a.z) < 4.6 * k && Math.abs(v.v) < 3.2 * k; },
-    host(s, q, dt) { q.heat = Math.max(0, q.heat - dt / PZ.warm(q.d.lvl)); },
+    host(s, q, dt) { if (!s.reading) q.heat = Math.max(0, q.heat - dt / PZ.warm(q.d.lvl)); },
     rq(s, q, d, p) {
       if (d.a !== 'give' || q.n >= q.d.stops.length || s.pl[p]?.ride === undefined || !this.near(s, q, 1.4)) return;
       const duo = !s.g.solo && s.veh.drv >= 0 && s.veh.pas >= 0;
@@ -465,7 +465,8 @@ export const QUESTS = {
       s.g.parts.confetti(a.x, y + 1.6, a.z, 18, 4); A.play('ding'); A.play('perfect'); A.buzz(20);
       s.coins.burst(a.x, y + 1.3, a.z, d.tip);
       float(s, `+${d.tip} napiwku${d.duo ? ' · we dwoje!' : ''}`, a.x, a.z, '#ffc94d', 2.7);
-      if (q.n >= N) { q.mk.visible = false; q.bag.visible = false; if (s.g.net.host) s.after(1.2, () => s.q === q && s.qfinish(true)); return; }
+      // ostatnia pizza podana rzutem na tasme tez sie liczy: zegar nie moze juz przegrac tej gry
+      if (q.n >= N) { q.mk.visible = false; q.bag.visible = false; if (s.g.net.host) { q.t = Math.max(q.t, 2); s.after(1.2, () => s.q === q && s.qfinish(true)); } return; }
       this.place(s, q);
       const st = q.d.stops[q.n];
       big(s.addr[st[0]].name, `${PIZZE[st[1]]} · ${q.n + 1} z ${N}`, 1.6, '#ffc94d');

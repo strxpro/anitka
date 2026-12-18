@@ -39,7 +39,7 @@ export const emoMixin = {
   on_emo({ p, k }) {
     const e = EMO[k], q = this.pl[p], o = this.pl.find((x) => x !== q);
     if (!q || !e) return;
-    const free = (x) => !x.busy && !x.e && !x.c && !x.rd && x.ride === undefined && x.seat === undefined;
+    const free = (x) => !x.busy && !x.fish && !x.e && !x.c && !x.rd && x.ride === undefined && x.seat === undefined;
     const close = !!(o && e.duo && Math.hypot(o.x - q.x, o.z - q.z) < 2.3 && free(o));
     const set = (w) => { w.emo = { k, t0: this.t, until: this.t + e.t, duo: close }; w.hero.play(e.clip, { restart: true }); };
     set(q);

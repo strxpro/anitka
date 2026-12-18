@@ -12,6 +12,11 @@ import { bag, save, upLvl } from '../profil.js';
 import { Town, MAPS, DOOR } from './town.js';
 import { QUESTS } from '../questy.js';
 
+/** Charles zauwaza Anitke raz na przyjscie; pamieta to takze po wyjsciu z budynku, gdy scena powstaje od nowa */
+let chArmed = true;
+/** list od Charlesa jest juz u niej: wiedza o tym oba telefony */
+const gave = () => { if (!bag.chGave) { bag.chGave = 1; save(); } };
+
 const PI = Math.PI, Z0 = { x: 0, y: 0, m: 0 };
 /** wysokosci ulic i pasy miasteczka wzdluz osi z (z rosnie ku morzu): plaza, Lungomare, zbocze A, Via Roma, zbocze B, Via dei Limoni, ostatni rzad domow */
 const T1 = 5.2, T2 = 10.4, SEA = -0.3, X0 = -58, X1 = 58;
@@ -813,10 +818,16 @@ export class Coast extends Town {
     }
     if (c.poseT && t > c.poseT && c.st === 0) { c.poseT = 0; n.play('idle'); }
     const her = this.pl[c.to];
+    // kiedy ona czyta list, Charles cierpliwie czeka: zegar powitania stoi
+    if (her?.rd && (c.st === 1 || c.st === 2)) c.t0 += dt;
     if (c.st === 0) {
-      // host wypatruje Anitki: gdy podjedzie na punkt widokowy, Charles ja zauwaza
+      // host wypatruje Anitki: gdy podjedzie na punkt widokowy, Charles ja zauwaza.
+      // Po powitaniu musi najpierw odejsc, zeby zauwazyl ja znowu (inaczej witalby ja po kazdym wyjsciu z muzeum)
       c.r += wrapPi(c.r0 - c.r) * Math.min(1, dt * 4);
-      if (g.net.host && this.live && t > c.cd && !this.q) { const a = this.pl.find((q) => q.info.name === 'Anitka' && !q.rd && q.x < BEL - 0.5 && q.z < ZB0 - 1 && this.dist(q, c.x, c.z) < 13); if (a) this.cast('chGo', { p: a.i }); }
+      if (g.net.host && this.live) {
+        const a = this.pl.find((q) => q.info.name === 'Anitka' && q.x < BEL - 0.5 && q.z < ZB0 - 1 && this.dist(q, c.x, c.z) < 13);
+        if (!a) chArmed = true; else if (chArmed && t > c.cd && !this.q && !a.rd) this.cast('chGo', { p: a.i });
+      }
     } else if (c.st === 1 && her) {
       // biegnie do niej, ale nie schodzi z punktu widokowego
       const tx = clamp(her.x, X0 + 1.2, BEL - 1.2), tz = clamp(her.z, ZC0 + 1, ZB0 - 1.8), dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz), near = this.dist(her, c.x, c.z) < 2.1;
@@ -827,11 +838,12 @@ export class Coast extends Town {
         const bx = c.x + 51.5, bz = c.z + 13, bl = Math.hypot(bx, bz);
         if (bl < 3 && bl > 1e-3) { c.x = -51.5 + (bx / bl) * 3; c.z = -13 + (bz / bl) * 3; }
       } else { n.play('idle'); c.r += wrapPi(Math.atan2(her.x - c.x, her.z - c.z) - c.r) * Math.min(1, dt * 8); }
-      if (near && her.me && !c.sent) { c.sent = true; this.cast('chSay', { has: found().includes(tagged('charles')) ? 1 : 0 }); }
+      if (near && her.me && !her.rd && !c.sent) { c.sent = true; this.cast('chSay', { has: found().includes(tagged('charles')) ? 1 : 0 }); }
       if (g.net.host && t > c.t0 + 16) this.cast('chEnd', { quit: 1 });
     } else if (c.st === 2 && her) {
       c.r += wrapPi(Math.atan2(her.x - c.x, her.z - c.z) - c.r) * Math.min(1, dt * 8);
-      if (g.net.host && t > c.t0 + 75) this.cast('chEnd', { quit: 1 });
+      // odjechala w polowie zdania albo cos sie zacielo: Charles wraca do bolidu
+      if (g.net.host && (t > c.t0 + 75 || (!her.rd && this.dist(her, c.x, c.z) > 9))) this.cast('chEnd', { quit: 1 });
     } else if (c.st === 3) {
       const dx = c.home[0] - c.x, dz = c.home[1] - c.z, d = Math.hypot(dx, dz);
       if (d < 0.15) { c.st = 0; n.play('idle'); } else { const s = Math.min(d, 2.1 * dt); c.x += (dx / d) * s; c.z += (dz / d) * s; c.r += wrapPi(Math.atan2(dx, dz) - c.r) * Math.min(1, dt * 8); n.play('walk'); }
@@ -852,22 +864,33 @@ export class Coast extends Town {
   on_chSay({ has }) {
     const c = this.ch, her = this.pl[c.to], L = has ? CH_AGAIN : CH_HELLO(this.pl.find((q) => q !== her)?.info.name || 'Claudio');
     if (c.st !== 1 || !her) return;
-    c.st = 2; c.t0 = this.t; c.gave = true;
+    // numer powitania: spoznione zegary z poprzedniego nie wtracaja sie do nastepnego
+    const run = (c.run = (c.run || 0) + 1), on = () => c.st === 2 && c.run === run;
+    c.st = 2; c.t0 = this.t;
+    if (has) gave();
     c.n.play('wave', { restart: true });
-    L.forEach((s, i) => this.after(i * 2.9, () => { if (c.st === 2) { this.say(s); A.play('tap'); if (i) c.n.play(i === L.length - 1 ? 'place' : 'idle', { restart: true }); } }));
+    L.forEach((s, i) => this.after(i * 2.9, () => { if (on()) { this.say(s); A.play('tap'); if (i) c.n.play(i === L.length - 1 ? 'place' : 'idle', { restart: true }); } }));
     // list dostaje tylko ona, na swoim telefonie; druga osoba widzi, ze czyta
     if (her.me) this.after(L.length * 2.9, () => {
-      if (c.st !== 2) return;
+      if (!on()) return;
       const id = tagged('charles'), end = (fresh) => this.cast('chEnd', { fresh: fresh ? 1 : 0 });
       if (has || id < 0) return end(false);
-      this.g.parts.sparkle(her.x, her.y + 1.4, her.z, 14, 0xff9dc4); A.play('pick');
-      if (!read(this, id, end)) end(false);
+      // akurat czyta inny list: Charles poczeka ze swoim
+      const give = () => {
+        if (!on()) return;
+        if (her.rd) return this.after(0.5, give);
+        this.g.parts.sparkle(her.x, her.y + 1.4, her.z, 14, 0xff9dc4); A.play('pick');
+        if (!read(this, id, end)) end(false);
+      };
+      give();
     });
   }
   on_chEnd({ fresh, quit }) {
     const c = this.ch, her = this.pl[c.to], g = this.g;
     if (c.st === 0 || c.st === 3) return;
     c.cd = this.t + (quit ? 12 : 50);
+    chArmed = false;
+    if (fresh) gave();
     if (quit || !her) { if (c.st === 1) this.say('Uciekła mi! Poczekam tutaj.', 2.2); c.st = 3; return; }
     c.st = 4;
     c.n.play('cheer', { restart: true });
@@ -876,7 +899,12 @@ export class Coast extends Town {
     if (fresh) this.coins.burst(c.x, c.y + 1.6, c.z, 16);
     // zdjecie z Charlesem trafia do albumu na obu telefonach; morze i zachod slonca w tle
     // druga osoba tez sie zalapie, jesli stoi tuz obok
-    this.after(1.1, () => { const dir = Math.min(her.z, c.z) < ZC0 + 6 ? [1, -0.3] : [0.25, -1], o = this.pl.find((q) => q !== her); c.r = Math.atan2(dir[0], dir[1]); this.snap(dir, o && o.ride === undefined && this.dist(o, her.x, her.z) < 3 ? [her, c, o] : [her, c]); });
+    this.after(1.1, () => {
+      const dir = Math.min(her.z, c.z) < ZC0 + 6 ? [1, -0.3] : [0.25, -1], o = this.pl.find((q) => q !== her), my = this.my;
+      // bez niej nie ma zdjecia; a komus, kto wlasnie jedzie albo lowi daleko stad, nie zabieramy kamery
+      if (this.dist(her, c.x, c.z) > 6 || (!her.me && this.dist(my, c.x, c.z) > 20 && (my.ride !== undefined || my.fish))) return;
+      c.r = Math.atan2(dir[0], dir[1]); this.snap(dir, o && o.ride === undefined && this.dist(o, her.x, her.z) < 3 ? [her, c, o] : [her, c]);
+    });
     this.after(4.4, () => { if (c.st === 4) { c.st = 3; this.say('Wesołych Świąt!', 1.8); } });
   }
   /** rozmowa z Charlesem, gdy akurat nikogo nie wita */
@@ -892,7 +920,7 @@ export class Coast extends Town {
     return { icon: 'talk', label: 'Pogadaj', fn: () => {
       if (this.t < (c.sayT || 0)) return;
       c.sayT = this.t + 2.6;
-      const me = p.info.name, L = me === 'Anitka' ? ['Forza, Anitka!', 'To zdjęcie powieszę w garażu.', 'Pozdrów Mikołaja. Ma dobry gust.', 'Wesołych Świąt!'] : [`Ciao! Ty jesteś ${me}? Słyszałem o tobie same dobre rzeczy.`, c.gave ? 'List oddałem do rąk własnych. Słowo kierowcy!' : 'Twój list czeka u mnie. Przyprowadzisz tu Anitkę?', 'Ładny skuter. Tylko spokojnie na zakrętach!', 'Forza! I wesołych Świąt.'];
+      const me = p.info.name, L = me === 'Anitka' ? ['Forza, Anitka!', 'To zdjęcie powieszę w garażu.', 'Pozdrów Mikołaja. Ma dobry gust.', 'Wesołych Świąt!'] : [`Ciao! Ty jesteś ${me}? Słyszałem o tobie same dobre rzeczy.`, bag.chGave ? 'List oddałem do rąk własnych. Słowo kierowcy!' : 'Twój list czeka u mnie. Przyprowadzisz tu Anitkę?', 'Ładny skuter. Tylko spokojnie na zakrętach!', 'Forza! I wesołych Świąt.'];
       this.say(L[(c.i = (c.i || 0) + 1) % L.length], 3.2); A.play('tap');
       c.n.play('wave', { restart: true }); c.poseT = this.t + 2.2;
     } };
@@ -903,6 +931,8 @@ export class Coast extends Town {
     if (k === 'pitstop' && c.st && c.st !== 3) { if (this.t > (c.waitT || 0)) { c.waitT = this.t + 2; this.g.labels.float('Chwila, Charles zaraz wróci do bolidu', new V3(this.my.x, this.my.y + 2.3, this.my.z), '#ff9dc4'); } return; }
     super.offerBox(k);
   }
+  /** ...takze wtedy, gdy okienko otwarto chwile przed powitaniem */
+  rq_qstart(d, p) { const c = this.ch; if (d?.k === 'pitstop' && c.st && c.st !== 3) return; super.rq_qstart(d, p); }
   on_dolph({ x, z, r, n = 1 }) { const t = this.t, sx = Math.cos(r), sz = -Math.sin(r); this.dol?.forEach((d, i) => { if (i < n) Object.assign(d, { t0: t + i * 0.38, x: x + sx * i * 1.5, z: z + sz * i * 1.5, r }); }); }
   /** po pit stopie Charles ocenia czas */
   pitSay(i) { const c = this.ch; this.after(1.4, () => { if (c.st === 0) { this.say(CH_PIT[i], 3.6); c.n.play(i ? 'wave' : 'cheer', { restart: true }); c.poseT = this.t + 2.4; } }); }
@@ -1021,7 +1051,7 @@ export class Coast extends Town {
     return super.snapshot();
   }
   hitList() { const l = super.hitList(), c = this.ch; l.push({ id: 'c', x: c.x, z: c.z }); return l; }
-  ouch(id, by) { if (id === 'c') this.ouchNpc(this.ch, by, CH_OUCH); else super.ouch(id, by); }
+  ouch(id, by) { if (id === 'c') { this.ouchNpc(this.ch, by, CH_OUCH); this.ch.poseT = this.t + 1.1; } else super.ouch(id, by); }
 
   // ------------------------------------------------------------ plan miasteczka: prostokat z morzem na dole
   planView(close) {
